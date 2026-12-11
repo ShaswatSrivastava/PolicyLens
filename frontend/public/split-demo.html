@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PolicyLens — Live Split Window Demo</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+        background: #0b1120;
+        color: #e2e8f0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      header {
+        height: 48px;
+        background: #0f172a;
+        border-bottom: 1px solid #1e293b;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 16px;
+        flex-shrink: 0;
+      }
+      .title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #f8fafc;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #22c55e;
+        box-shadow: 0 0 8px #22c55e;
+      }
+      .status-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+        color: #94a3b8;
+      }
+      .pill {
+        background: #1e293b;
+        border: 1px solid #334155;
+        padding: 4px 10px;
+        border-radius: 999px;
+        color: #cbd5e1;
+        text-decoration: none;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .pill:hover { border-color: #3b82f6; color: #fff; }
+      .split-root {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 46% 54%;
+        min-height: 0;
+      }
+      .left-pane {
+        border-right: 1px solid #1e293b;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .right-pane {
+        display: grid;
+        grid-template-rows: 44% 56%;
+        min-height: 0;
+      }
+      .pane-bar {
+        min-height: 40px;
+        background: #111827;
+        border-bottom: 1px solid #1e293b;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #94a3b8;
+        flex-shrink: 0;
+        flex-wrap: wrap;
+      }
+      .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+      .tab {
+        background: transparent;
+        border: 1px solid transparent;
+        color: #94a3b8;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .tab.active {
+        background: #1e293b;
+        border-color: #334155;
+        color: #f8fafc;
+      }
+      .btn {
+        background: #2563eb;
+        color: #fff;
+        border: none;
+        padding: 5px 12px;
+        border-radius: 7px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn:hover { background: #1d4ed8; }
+      .btn-secondary {
+        background: #1e293b;
+        border: 1px solid #334155;
+        color: #e2e8f0;
+      }
+      .btn-secondary:hover { background: #334155; }
+      .code-box {
+        flex: 1;
+        overflow: auto;
+        padding: 14px;
+        margin: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.55;
+        color: #cbd5e1;
+        background: #0b1120;
+        white-space: pre;
+      }
+      .runner-bar {
+        border-top: 1px solid #1e293b;
+        background: #0f172a;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      textarea {
+        width: 100%;
+        height: 118px;
+        background: #020617;
+        color: #e2e8f0;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        resize: vertical;
+      }
+      .output-wrap {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        border-bottom: 1px solid #1e293b;
+      }
+      .output-pre {
+        flex: 1;
+        margin: 0;
+        padding: 12px 14px;
+        overflow: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #a7f3d0;
+        background: #020617;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .app-wrap {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        background: #ffffff;
+      }
+      iframe {
+        flex: 1;
+        width: 100%;
+        border: none;
+        background: #ffffff;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="title">
+        <span class="dot"></span>
+        <span>PolicyLens — Live Split Execution & Demo</span>
+      </div>
+      <div class="status-bar">
+        <span id="healthBadge">Checking backend...</span>
+        <a class="pill" href="http://127.0.0.1:8000/docs" target="_blank">Swagger /docs</a>
+        <a class="pill" href="http://127.0.0.1:5175/" target="_blank">Open Full UI</a>
+      </div>
+    </header>
+
+    <div class="split-root">
+      <!-- LEFT PANE: Source Code + Editable Live Runner -->
+      <section class="left-pane">
+        <div class="pane-bar">
+          <div class="tabs">
+            <button class="tab active" onclick="selectMode('eligibility', this)">1. Eligibility Engine</button>
+            <button class="tab" onclick="selectMode('chat', this)">2. LangGraph + RAG</button>
+            <button class="tab" onclick="selectMode('schemes', this)">3. Schemes Search</button>
+          </div>
+          <button class="btn" onclick="runAllDemo()">▶ Run Full Live Demo</button>
+        </div>
+
+        <pre id="codePreview" class="code-box"></pre>
+
+        <div class="runner-bar">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="endpointLabel" style="font-size:12px;font-weight:600;color:#93c5fd;">POST http://127.0.0.1:8000/api/eligibility/check</span>
+            <button class="btn btn-secondary" onclick="runCurrent()">Run Selected Endpoint</button>
+          </div>
+          <textarea id="payloadInput"></textarea>
+        </div>
+      </section>
+
+      <!-- RIGHT PANE: Top = Live API Output | Bottom = Live React App -->
+      <section class="right-pane">
+        <div class="output-wrap">
+          <div class="pane-bar">
+            <span>LIVE EXECUTION OUTPUT (FastAPI 127.0.0.1:8000)</span>
+            <span id="latencyBadge" style="color:#38bdf8;">Starting live demo...</span>
+          </div>
+          <pre id="outputConsole" class="output-pre">Running live backend demo...</pre>
+        </div>
+
+        <div class="app-wrap">
+          <div class="pane-bar">
+            <span>LIVE POLICY-LENS APP (http://127.0.0.1:5175)</span>
+            <div class="tabs">
+              <button class="pill" onclick="navApp('/')">Landing</button>
+              <button class="pill" onclick="navApp('/schemes')">Explore</button>
+              <button class="pill" onclick="navApp('/eligibility')">Eligibility Checker</button>
+              <button class="pill" onclick="navApp('/assistant')">AI Assistant</button>
+              <button class="pill" onclick="navApp('/login')">Login</button>
+            </div>
+          </div>
+          <iframe id="appFrame" src="http://127.0.0.1:5175/"></iframe>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const API = "http://127.0.0.1:8000/api";
+
+      const MODES = {
+        eligibility: {
+          endpoint: "POST http://127.0.0.1:8000/api/eligibility/check",
+          method: "POST",
+          url: `${API}/eligibility/check`,
+          code: `# backend/app/services/eligibility_engine.py (Deterministic Rule Evaluator)
+def evaluate_scheme(self, scheme_id, scheme_name, scheme_name_hi, rule_definition, profile, language="en"):
+    inclusion_outcome = self.evaluate_node(inclusion_node, profile, language=language, ...)
+
+    for ex_rule in exclusion_rules:
+        ex_outcome = self.evaluate_node(ex_rule, profile, language=language, record_details=False)
+        if ex_outcome == EvalOutcome.PASS:
+            exclusions_triggered.append(ex_desc)
+
+    if exclusions_triggered or inclusion_outcome == EvalOutcome.FAIL:
+        status = "NOT_ELIGIBLE"
+    elif inclusion_outcome == EvalOutcome.UNKNOWN or exclusion_unknown:
+        status = "POTENTIALLY_ELIGIBLE"
+    else:
+        status = "ELIGIBLE"
+    return EngineResult(...)`,
+          payload: JSON.stringify({
+            language: "en",
+            include_ai_explanation: false,
+            save_to_profile: false,
+            profile: {
+              age: 32,
+              annual_income: 180000,
+              occupation: "farmer",
+              land_ownership: true,
+              is_income_tax_payer: false,
+              is_govt_employee: false,
+              monthly_pension: 0,
+              has_bank_account: true,
+              urban_or_rural: "rural",
+              owns_pucca_house: false
+            }
+          }, null, 2)
+        },
+        chat: {
+          endpoint: "POST http://127.0.0.1:8000/api/chat",
+          method: "POST",
+          url: `${API}/chat`,
+          code: `# backend/app/ai/langgraph_workflow.py (9-Node StateGraph)
+builder = StateGraph(AgentState)
+builder.add_edge(START, "detect_language")
+builder.add_edge("detect_language", "classify_intent")
+builder.add_edge("classify_intent", "extract_profile")
+builder.add_edge("extract_profile", "retrieve_schemes")
+builder.add_conditional_edges("retrieve_schemes", self.route_after_schemes, {
+    "evaluate_eligibility": "evaluate_eligibility",
+    "retrieve_documents": "retrieve_documents",
+})
+builder.add_edge("evaluate_eligibility", "retrieve_documents")
+builder.add_edge("retrieve_documents", "generate_explanation")
+builder.add_edge("generate_explanation", "validate_response")
+builder.add_edge("validate_response", "finalize_response")`,
+          payload: JSON.stringify({
+            message: "Meri annual income 2 lakh hai, main kaun si schemes ke liye eligible hoon?"
+          }, null, 2)
+        },
+        schemes: {
+          endpoint: "GET http://127.0.0.1:8000/api/schemes/search?q=farmer",
+          method: "GET",
+          url: `${API}/schemes/search?q=farmer`,
+          code: `# backend/app/api/routes/schemes.py
+@router.get("/search", response_model=SchemeSearchResponse)
+def search_schemes(q: str, state: Optional[str] = None, category: Optional[str] = None, db: Session = Depends(get_db)):
+    schemes = list_and_search_schemes(db=db, q=q, state=state, category=category)
+    return SchemeSearchResponse(
+        total=len(schemes),
+        schemes=[SchemeSummaryOut.model_validate(s) for s in schemes],
+    )`,
+          payload: "{}"
+        }
+      };
+
+      let currentMode = "eligibility";
+
+      function navApp(path) {
+        document.getElementById("appFrame").src = `http://127.0.0.1:5175${path}`;
+      }
+
+      function selectMode(mode, btn) {
+        currentMode = mode;
+        document.querySelectorAll(".left-pane .tab").forEach(t => t.classList.remove("active"));
+        if (btn) btn.classList.add("active");
+        const cfg = MODES[mode];
+        document.getElementById("codePreview").textContent = cfg.code;
+        document.getElementById("endpointLabel").textContent = cfg.endpoint;
+        document.getElementById("payloadInput").value = cfg.payload;
+      }
+
+      async function checkHealth() {
+        try {
+          const res = await fetch(`${API}/health`);
+          const data = await res.json();
+          document.getElementById("healthBadge").textContent = `Backend: OK (${data.database_dialect}) • Gemini: ${data.gemini_configured ? "Active" : "RAG Fallback"}`;
+        } catch {
+          document.getElementById("healthBadge").textContent = "Backend: Offline";
+        }
+      }
+
+      async function runCurrent() {
+        const cfg = MODES[currentMode];
+        const out = document.getElementById("outputConsole");
+        const badge = document.getElementById("latencyBadge");
+        const start = performance.now();
+        badge.textContent = "Executing...";
+        try {
+          const options = { method: cfg.method, headers: { "Content-Type": "application/json" } };
+          if (cfg.method === "POST") {
+            options.body = document.getElementById("payloadInput").value;
+          }
+          const res = await fetch(cfg.url, options);
+          const data = await res.json();
+          const ms = Math.round(performance.now() - start);
+          badge.textContent = `HTTP ${res.status} • ${ms} ms`;
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          badge.textContent = "Error";
+          out.textContent = String(err);
+        }
+      }
+
+      async function runAllDemo() {
+        const out = document.getElementById("outputConsole");
+        const badge = document.getElementById("latencyBadge");
+        out.textContent = "";
+        badge.textContent = "Running live 3-step demo...";
+        const sections = [];
+        for (const key of ["eligibility", "chat", "schemes"]) {
+          const cfg = MODES[key];
+          const t0 = performance.now();
+          const opts = { method: cfg.method, headers: { "Content-Type": "application/json" } };
+          if (cfg.method === "POST") opts.body = cfg.payload;
+          const res = await fetch(cfg.url, opts);
+          const json = await res.json();
+          const ms = Math.round(performance.now() - t0);
+          let summary = "";
+          if (key === "eligibility") {
+            summary = `Eligible: ${json.eligible.map(s => s.scheme_id).join(", ")} | Potentially Eligible: ${json.potentially_eligible.map(s => s.scheme_id).join(", ")} | Not Eligible: ${json.not_eligible.map(s => s.scheme_id).join(", ")}`;
+          } else if (key === "chat") {
+            summary = `Language: ${json.language} | Intent: ${json.intent} | Citations: ${json.citations.length} | Mode: ${json.ai_mode}\nReply:\n${json.reply}`;
+          } else {
+            summary = `Total Matched: ${json.total} -> ${json.schemes.map(s => s.id).join(", ")}`;
+          }
+          sections.push(`[STEP ${sections.length + 1}] ${cfg.endpoint} (HTTP ${res.status}, ${ms} ms)\n${summary}`);
+          out.textContent = sections.join("\n\n------------------------------------------------------------\n\n");
+        }
+        badge.textContent = "Live Demo Complete (3/3 Passed)";
+      }
+
+      selectMode("eligibility");
+      checkHealth();
+      runAllDemo();
+    </script>
+  </body>
+</html>

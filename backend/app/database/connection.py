@@ -1,0 +1,35 @@
+"""SQLAlchemy engine and session setup for PostgreSQL (with SQLite dev/test compatibility)."""
+
+from typing import Generator
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+from app.core.config import get_settings
+
+
+class Base(DeclarativeBase):
+    """Base class for all SQLAlchemy ORM models."""
+
+
+def _build_engine():
+    settings = get_settings()
+    db_url = settings.DATABASE_URL
+    connect_args = {}
+    if db_url.startswith("sqlite"):
+        connect_args["check_same_thread"] = False
+        return create_engine(db_url, connect_args=connect_args, future=True)
+    return create_engine(db_url, pool_pre_ping=True, future=True)
+
+
+engine = _build_engine()
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
+
+
+def get_db() -> Generator[Session, None, None]:
+    """FastAPI dependency yielding a scoped SQLAlchemy session."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

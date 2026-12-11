@@ -1,0 +1,29 @@
+# Environment files & secrets
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+backend/tests/.test_artifacts/
+
+# Local data & SQLite dev files
+backend/data/chroma_db/
+backend/data/knowledge_base/
+backend/data/uploads/
+*.db
+*.sqlite3
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+.vite/
+.DS_Store
+Thumbs.db
