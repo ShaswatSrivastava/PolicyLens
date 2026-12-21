@@ -14,7 +14,7 @@ class Base(DeclarativeBase):
 
 def _build_engine():
     settings = get_settings()
-    db_url = settings.DATABASE_URL
+    db_url = settings.normalized_database_url
     connect_args = {}
     if db_url.startswith("sqlite"):
         connect_args["check_same_thread"] = False

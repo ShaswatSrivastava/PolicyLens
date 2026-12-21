@@ -24,6 +24,7 @@ class Settings(BaseSettings):
 
     # CORS
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ORIGIN_REGEX: str = r"https://.*\.vercel\.app"
 
     # Database (PostgreSQL in production / Docker; configurable via DATABASE_URL)
     DATABASE_URL: str = "postgresql+psycopg://policylens:policylens_password@localhost:5432/policylens"
@@ -47,6 +48,16 @@ class Settings(BaseSettings):
         case_sensitive=True,
         extra="ignore",
     )
+
+    @property
+    def normalized_database_url(self) -> str:
+        """Ensure Render/Railway postgres:// URLs use SQLAlchemy's psycopg driver."""
+        url = self.DATABASE_URL.strip()
+        if url.startswith("postgres://"):
+            return "postgresql+psycopg://" + url[len("postgres://") :]
+        if url.startswith("postgresql://") and "+psycopg" not in url.split("://", 1)[0]:
+            return "postgresql+psycopg://" + url[len("postgresql://") :]
+        return url
 
     @property
     def cors_origins_list(self) -> List[str]:
