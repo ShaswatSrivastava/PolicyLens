@@ -3,6 +3,7 @@
 import hashlib
 import logging
 import math
+import os
 import re
 from functools import lru_cache
 from typing import List
@@ -25,6 +26,18 @@ class MultilingualEmbedder:
         if self._load_attempted:
             return
         self._load_attempted = True
+
+        # Low-memory mode (auto-enabled on Render 512MB free tier unless overridden)
+        use_lightweight = os.getenv("LIGHTWEIGHT_EMBEDDINGS", "").lower() in ("1", "true", "yes") or (
+            os.getenv("RENDER", "").lower() == "true"
+            and os.getenv("FORCE_TORCH_EMBEDDINGS", "").lower() not in ("1", "true", "yes")
+        )
+        if use_lightweight:
+            logger.info("Using lightweight multilingual n-gram embeddings (low-memory mode).")
+            self._model = None
+            self.using_fallback = True
+            return
+
         try:
             from sentence_transformers import SentenceTransformer
 

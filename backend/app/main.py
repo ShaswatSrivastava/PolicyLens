@@ -1,5 +1,6 @@
 """PolicyLens FastAPI Application Entrypoint."""
 
+import gc
 import logging
 from contextlib import asynccontextmanager
 
@@ -31,6 +32,7 @@ async def lifespan(_app: FastAPI):
             rag = RAGService()
             newly_ingested = rag.ensure_seed_knowledge_base_ingested(db)
             logger.info("PolicyLens startup complete. Newly indexed KB docs: %d", newly_ingested)
+            gc.collect()
         finally:
             db.close()
         start_scheduler()
