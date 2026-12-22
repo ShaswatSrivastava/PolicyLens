@@ -69,6 +69,18 @@ app.include_router(documents.router, prefix=api_prefix)
 app.include_router(checklists.router, prefix=api_prefix)
 
 
+@app.get("/", tags=["System"])
+def root_status():
+    """Friendly root endpoint pointing visitors to the PolicyLens web app and API docs."""
+    return {
+        "service": "PolicyLens API",
+        "status": "ok",
+        "frontend_url": "https://policy-lens-nine.vercel.app",
+        "docs": "/docs",
+        "health": "/api/health",
+    }
+
+
 @app.get("/api/health", tags=["System"])
 def health_check():
     """Service health and integration status endpoint."""
