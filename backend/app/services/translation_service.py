@@ -117,7 +117,7 @@ class TranslationService:
 
             llm = ChatGoogleGenerativeAI(
                 model=self.settings.GEMINI_MODEL,
-                google_api_key=self.settings.GEMINI_API_KEY,
+                google_api_key=self.settings.normalized_gemini_key,
                 temperature=0.1,
             ).with_structured_output(TranslatedSchemePayload)
             prompt = (
@@ -145,7 +145,7 @@ class TranslationService:
 
             llm = ChatGoogleGenerativeAI(
                 model=self.settings.GEMINI_MODEL,
-                google_api_key=self.settings.GEMINI_API_KEY,
+                google_api_key=self.settings.normalized_gemini_key,
                 temperature=0.1,
             )
             resp = llm.invoke(

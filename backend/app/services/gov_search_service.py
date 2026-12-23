@@ -64,7 +64,7 @@ class GovSearchService:
             from google import genai
             from google.genai import types
 
-            client = genai.Client(api_key=self.settings.GEMINI_API_KEY)
+            client = genai.Client(api_key=self.settings.normalized_gemini_key)
             prompt = (
                 "Search ONLY official Indian government websites (site:gov.in OR site:nic.in OR myscheme.gov.in) "
                 f"for the welfare scheme query: '{query}'.\n"

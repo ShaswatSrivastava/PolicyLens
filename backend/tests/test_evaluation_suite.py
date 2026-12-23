@@ -284,3 +284,7 @@ def test_hyphenated_age_pmkusum_rules_deduped_evidence_and_gemini_fallback_error
     )
     assert "is not configured" not in fallback
     assert "Gemini API call failed (429 ResourceExhausted)" in fallback
+
+    candidates = GeminiService()._candidate_models()
+    assert "gemini-3.5-flash-lite" in candidates
+    assert "gemini-1.5-flash" not in candidates

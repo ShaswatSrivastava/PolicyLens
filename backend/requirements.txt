@@ -21,6 +21,7 @@ langchain-core>=0.3.28
 langchain-community>=0.3.14
 langchain-text-splitters>=0.3.4
 langchain-google-genai>=2.0.7
+google-genai>=1.0.0
 langgraph>=0.2.60
 
 # Vector Database & Multilingual Embeddings

@@ -31,10 +31,11 @@ class GeminiService:
     def _candidate_models(self) -> List[str]:
         candidates = [
             (self.settings.GEMINI_MODEL or "").strip(),
+            "gemini-3.5-flash-lite",
+            "gemini-3.6-flash",
+            "gemini-3.8-flash",
+            "gemini-helium",
             "gemini-2.5-flash",
-            "gemini-2.0-flash",
-            "gemini-2.0-flash-lite",
-            "gemini-1.5-flash",
         ]
         seen = []
         for m in candidates:
@@ -147,9 +148,12 @@ class GeminiService:
                 f"Citizen Query: {query}\n\n"
                 + "\n\n".join(context_blocks)
             )
+            errors: List[str] = []
             for candidate_model in self._candidate_models():
                 llm = self._get_llm(candidate_model)
                 if llm is None:
+                    if self.last_error:
+                        errors.append(f"{candidate_model}: {self.last_error}")
                     continue
                 try:
                     response = llm.invoke(
@@ -161,8 +165,37 @@ class GeminiService:
                         self.last_error = None
                         return content.strip(), "gemini_rag"
                 except Exception as exc:
-                    self.last_error = self._sanitize_error(exc)
-                    logger.warning("Gemini invocation failed (%s): %s", candidate_model, self.last_error)
+                    err_text = self._sanitize_error(exc)
+                    errors.append(f"{candidate_model}: {err_text}")
+                    logger.warning("Gemini invocation failed (%s): %s", candidate_model, err_text)
+
+            # Direct google-genai SDK fallback in case LangChain wrapper encounters schema mismatch
+            try:
+                from google import genai
+                from google.genai import types
+
+                client = genai.Client(api_key=self.settings.normalized_gemini_key)
+                for candidate_model in self._candidate_models()[:3]:
+                    try:
+                        resp = client.models.generate_content(
+                            model=candidate_model,
+                            contents=f"{system_prompt}\n\n{user_prompt}",
+                            config=types.GenerateContentConfig(temperature=0.2, max_output_tokens=1024),
+                        )
+                        text = (getattr(resp, "text", None) or "").strip()
+                        if text:
+                            self.active_model = candidate_model
+                            self.last_error = None
+                            return text, "gemini_rag"
+                    except Exception as sdk_exc:
+                        err_text = self._sanitize_error(sdk_exc)
+                        errors.append(f"sdk:{candidate_model}: {err_text}")
+                        logger.warning("google-genai direct call failed (%s): %s", candidate_model, err_text)
+            except Exception as init_exc:
+                errors.append(f"google-genai: {self._sanitize_error(init_exc)}")
+
+            if errors:
+                self.last_error = " | ".join(errors[:2])[:260]
 
         # Deterministic RAG fallback when GEMINI_API_KEY is missing or all Gemini calls fail
         return (
