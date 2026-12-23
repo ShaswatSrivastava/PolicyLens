@@ -294,7 +294,7 @@ export function EligibilityCheckerPage() {
         </div>
 
         {/* Summary Counters */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card className="border-emerald-200 bg-emerald-50/40">
             <CardContent className="p-5">
               <div className="text-xs font-semibold uppercase text-emerald-700">
@@ -312,6 +312,16 @@ export function EligibilityCheckerPage() {
               </div>
               <div className="mt-1 text-3xl font-bold text-amber-950">
                 {results.potentially_eligible.length}
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="border-blue-200 bg-blue-50/40">
+            <CardContent className="p-5">
+              <div className="text-xs font-semibold uppercase text-blue-800">
+                {t("Needs Verification", "सत्यापन आवश्यक")}
+              </div>
+              <div className="mt-1 text-3xl font-bold text-blue-950">
+                {(results.needs_verification || []).length}
               </div>
             </CardContent>
           </Card>
@@ -356,9 +366,25 @@ export function EligibilityCheckerPage() {
           t={t}
         />
 
+        {/* Needs Official Verification */}
+        <ResultSection
+          title={t(
+            "3. Needs Official Government Verification",
+            "3. आधिकारिक सरकारी सत्यापन आवश्यक"
+          )}
+          subtitle={t(
+            "Eligibility requires checking an official government beneficiary database, survey list (Awaas+ / SECC), or Aadhaar eKYC.",
+            "पात्रता के लिए सरकारी लाभार्थी डेटाबेस, सर्वेक्षण सूची या आधार eKYC सत्यापन आवश्यक है।"
+          )}
+          items={results.needs_verification || []}
+          language={language}
+          onChecklist={handleCreateChecklist}
+          t={t}
+        />
+
         {/* Not Eligible */}
         <ResultSection
-          title={t("3. Not Eligible", "3. अपात्र योजनाएं")}
+          title={t("4. Not Eligible", "4. अपात्र योजनाएं")}
           subtitle={t(
             "One or more mandatory criteria or exclusion rules were not met.",
             "एक या अधिक अनिवार्य मानदंड या अपवर्जन नियम पूरे नहीं हुए।"
@@ -937,6 +963,8 @@ function ResultSection({
           const badgeVariant =
             item.status === "ELIGIBLE"
               ? "emerald"
+              : item.status === "NEEDS_VERIFICATION"
+              ? "blue"
               : item.status === "POTENTIALLY_ELIGIBLE"
               ? "amber"
               : "rose";

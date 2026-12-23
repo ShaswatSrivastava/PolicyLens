@@ -211,16 +211,30 @@ class GeminiService:
                 "Please specify a scheme name, occupation, or goal, or check the official portal."
             )
 
+        ranked_elig = [r for r in eligibility_results if r.get("status") != "NOT_ELIGIBLE"] or eligibility_results
+
         lines: List[str] = []
         if language == "hi":
-            lines.append("सत्यापित योजना डेटा और पात्रता नियम इंजन के आधार पर जानकारी:")
-            for res in eligibility_results[:4]:
-                lines.append(
-                    f"\n• **{res['scheme_name_hi']}** — स्थिति: `{res['status']}`\n"
+            lines.append("सत्यापित योजना डेटा और पात्रता नियम इंजन के आधार पर परिणाम:")
+            for res in ranked_elig[:5]:
+                passed = ", ".join((res.get("conditions_passed") or [])[:2])
+                missing = ", ".join((res.get("missing_information") or [])[:4])
+                ev_list = res.get("evidence") or []
+                action = res.get("recommended_action") or res.get("status")
+                block = (
+                    f"\n• **{res['scheme_name_hi']}** — स्थिति: `{res['status']}` ({action})\n"
                     f"  {res['explanation']}\n"
-                    f"  आधिकारिक लिंक: {res['official_url']}"
                 )
-            if not eligibility_results and scheme_summaries:
+                if passed:
+                    block += f"  पूर्ण शर्तें: {passed}\n"
+                if missing:
+                    block += f"  आवश्यक जानकारी / सत्यापन: {missing}\n"
+                if ev_list:
+                    ev = ev_list[0]
+                    block += f"  प्रमाण स्रोत: [{ev.get('document_name', 'Official')}]({ev.get('source_url', res['official_url'])}) — \"{ev.get('snippet', '')[:120]}...\"\n"
+                block += f"  आधिकारिक लिंक: {res.get('verification_portal') or res['official_url']}"
+                lines.append(block)
+            if not ranked_elig and scheme_summaries:
                 for s in scheme_summaries[:4]:
                     lines.append(
                         f"\n• **{s['name_hi']}** ({s['category']})\n"
@@ -229,19 +243,32 @@ class GeminiService:
                         f"  आधिकारिक लिंक: {s['official_url']}"
                     )
             lines.append(
-                "\n\n*नोट: विस्तृत संवादात्मक AI व्याख्या के लिए `GEMINI_API_KEY` सेट करें। "
+                "\n\n*AI स्थिति: निश्चित नियम इंजन + सत्यापित ज्ञान आधार सक्रिय (`GEMINI_API_KEY` सेट नहीं है, इसलिए Gemini LLM उपलब्ध नहीं है)। "
                 "अंतिम पुष्टि आधिकारिक सरकारी पोर्टल से ही करें।*"
             )
         else:
             lines.append(get_chat_preamble(language))
-            for res in eligibility_results[:4]:
+            for res in ranked_elig[:5]:
                 localized_status = get_status_label(language, res["status"])
-                lines.append(
-                    f"\n• **{res['scheme_name']}** — {localized_status} (`{res['status']}`)\n"
+                passed = "; ".join((res.get("conditions_passed") or [])[:2])
+                missing = "; ".join((res.get("missing_information") or [])[:4])
+                ev_list = res.get("evidence") or []
+                action = res.get("recommended_action") or ""
+                action_tag = f" • Action: {action}" if action else ""
+                block = (
+                    f"\n• **{res['scheme_name']}** — {localized_status} (`{res['status']}`{action_tag})\n"
                     f"  {res['explanation']}\n"
-                    f"  Official Portal: {res['official_url']}"
                 )
-            if not eligibility_results and scheme_summaries:
+                if passed:
+                    block += f"  Matched criteria: {passed}\n"
+                if missing:
+                    block += f"  Missing / Verification needed: {missing}\n"
+                if ev_list:
+                    ev = ev_list[0]
+                    block += f"  Evidence: [{ev.get('document_name', 'Official Reference')}]({ev.get('source_url', res['official_url'])}) — \"{ev.get('snippet', '')[:120]}...\"\n"
+                block += f"  Official Portal: {res.get('verification_portal') or res['official_url']}"
+                lines.append(block)
+            if not ranked_elig and scheme_summaries:
                 for s in scheme_summaries[:4]:
                     lines.append(
                         f"\n• **{s['name']}** ({s['category']})\n"
@@ -257,7 +284,7 @@ class GeminiService:
                         f"  {doc.get('text', '')[:320]}..."
                     )
             lines.append(
-                "\n\n*Note: Running in deterministic RAG fallback mode because `GEMINI_API_KEY` is not configured. "
+                "\n\n*AI Availability: Deterministic Rule Engine + Verified Knowledge Base active (`GEMINI_API_KEY` is not configured; Gemini LLM reasoning is unavailable). "
                 "Always confirm final eligibility on the official government portal.*"
             )
         return "\n".join(lines)

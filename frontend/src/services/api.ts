@@ -167,6 +167,7 @@ export const chatApi = {
     message: string;
     conversation_id?: string | null;
     language?: Language;
+    profile_override?: Record<string, unknown>;
   }): Promise<ChatResponse> => {
     const { data } = await api.post<ChatResponse>("/chat", payload);
     return data;

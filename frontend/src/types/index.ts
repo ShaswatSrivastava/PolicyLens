@@ -101,7 +101,11 @@ export interface SchemeDetail extends SchemeSummary {
   related_schemes: SchemeSummary[];
 }
 
-export type EligibilityStatus = "ELIGIBLE" | "POTENTIALLY_ELIGIBLE" | "NOT_ELIGIBLE";
+export type EligibilityStatus =
+  | "ELIGIBLE"
+  | "POTENTIALLY_ELIGIBLE"
+  | "NEEDS_VERIFICATION"
+  | "NOT_ELIGIBLE";
 
 export interface SchemeEligibilityResult {
   scheme_id: string;
@@ -130,6 +134,7 @@ export interface EligibilityCheckResponse {
   total_evaluated: number;
   eligible: SchemeEligibilityResult[];
   potentially_eligible: SchemeEligibilityResult[];
+  needs_verification?: SchemeEligibilityResult[];
   not_eligible: SchemeEligibilityResult[];
 }
 
@@ -168,6 +173,21 @@ export interface ChatCitation {
   snippet: string;
 }
 
+export interface FollowUpOption {
+  label: string;
+  label_hi?: string;
+  value: unknown;
+}
+
+export interface FollowUpQuestion {
+  id: string;
+  scheme_id: string;
+  field: string;
+  question: string;
+  question_hi?: string;
+  options: FollowUpOption[];
+}
+
 export interface ChatSchemeCard {
   id: string;
   name: string;
@@ -176,6 +196,9 @@ export interface ChatSchemeCard {
   benefits: string;
   official_url: string;
   eligibility_status?: string | null;
+  recommended_action?: string | null;
+  verification_portal?: string | null;
+  evidence?: ChatCitation[];
 }
 
 export interface LiveGovResult {
@@ -226,8 +249,10 @@ export interface ChatResponse {
   scheme_cards: ChatSchemeCard[];
   citations: ChatCitation[];
   eligibility_results: Array<Record<string, unknown>>;
+  followup_questions?: FollowUpQuestion[];
   live_gov_results?: LiveGovResult[];
   ai_mode: string;
+  gemini_configured?: boolean;
   created_at: string;
 }
 

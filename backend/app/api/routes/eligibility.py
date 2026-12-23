@@ -53,6 +53,7 @@ def check_eligibility(
 
     eligible: List[SchemeEligibilityResult] = []
     potentially_eligible: List[SchemeEligibilityResult] = []
+    needs_verification: List[SchemeEligibilityResult] = []
     not_eligible: List[SchemeEligibilityResult] = []
     summary_records = []
 
@@ -93,6 +94,9 @@ def check_eligibility(
             "missing_information": engine_res.missing_information,
             "exclusions_triggered": engine_res.exclusions_triggered,
             "explanation": localized_explanation,
+            "recommended_action": engine_res.recommended_action,
+            "verification_reason": engine_res.verification_reason,
+            "verification_portal": engine_res.verification_portal,
             "official_url": scheme.official_url,
             "rule_source": rule.rule_source,
             "verification_status": rule.verification_status,
@@ -101,7 +105,7 @@ def check_eligibility(
         }
 
         ai_expl = None
-        if payload.include_ai_explanation and engine_res.status in ("ELIGIBLE", "POTENTIALLY_ELIGIBLE"):
+        if payload.include_ai_explanation and engine_res.status in ("ELIGIBLE", "POTENTIALLY_ELIGIBLE", "NEEDS_VERIFICATION"):
             ai_expl = gemini.explain_eligibility(result_dict, language=req_lang)
 
         item = SchemeEligibilityResult(
@@ -120,6 +124,8 @@ def check_eligibility(
 
         if engine_res.status == "ELIGIBLE":
             eligible.append(item)
+        elif engine_res.status == "NEEDS_VERIFICATION":
+            needs_verification.append(item)
         elif engine_res.status == "POTENTIALLY_ELIGIBLE":
             potentially_eligible.append(item)
         else:
@@ -147,9 +153,10 @@ def check_eligibility(
     return EligibilityCheckResponse(
         checked_at=datetime.now(timezone.utc),
         language=payload.language,
-        total_evaluated=len(eligible) + len(potentially_eligible) + len(not_eligible),
+        total_evaluated=len(eligible) + len(potentially_eligible) + len(needs_verification) + len(not_eligible),
         eligible=eligible,
         potentially_eligible=potentially_eligible,
+        needs_verification=needs_verification,
         not_eligible=not_eligible,
     )
 

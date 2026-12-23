@@ -15,6 +15,7 @@ from app.api.deps import get_current_user_optional
 from app.database.connection import get_db
 from app.models.chat import ChatHistory
 from app.models.user import User
+from app.core.config import get_settings
 from app.schemas.chat import (
     ChatCitation,
     ChatConversationSummary,
@@ -22,6 +23,7 @@ from app.schemas.chat import (
     ChatRequest,
     ChatResponse,
     ChatSchemeCard,
+    FollowUpQuestion,
     LiveGovResult,
 )
 from app.services.profile_service import profile_to_dict
@@ -47,8 +49,15 @@ def _run_chat_turn(
     history = [{"role": r.role, "message": r.message} for r in history_rows]
 
     user_profile: Dict[str, Any] = {}
+    for row in history_rows:
+        if row.role == "assistant" and isinstance(row.metadata_json, dict):
+            prev_profile = row.metadata_json.get("merged_profile")
+            if isinstance(prev_profile, dict):
+                user_profile.update({k: v for k, v in prev_profile.items() if v is not None})
     if current_user and current_user.profile:
-        user_profile = profile_to_dict(current_user.profile)
+        for k, v in profile_to_dict(current_user.profile).items():
+            if v is not None:
+                user_profile.setdefault(k, v)
     if payload.profile_override:
         user_profile.update(payload.profile_override)
 
@@ -65,10 +74,13 @@ def _run_chat_turn(
     lang = final_state.get("language", "en")
     intent = final_state.get("intent", "scheme_discovery")
     ai_mode = final_state.get("ai_mode", "deterministic_rag_fallback")
+    gemini_configured = bool(final_state.get("gemini_configured", get_settings().gemini_configured))
     citations = [ChatCitation(**c) for c in (final_state.get("citations") or [])]
     scheme_cards = [ChatSchemeCard(**c) for c in (final_state.get("scheme_cards") or [])]
     elig_results = final_state.get("eligibility_results") or []
+    followup_questions = [FollowUpQuestion(**q) for q in (final_state.get("followup_questions") or [])]
     live_gov_results = [LiveGovResult(**g) for g in (final_state.get("live_gov_results") or [])]
+    merged_profile = final_state.get("merged_profile") or user_profile
 
     # Persist user message and assistant reply
     user_id = current_user.id if current_user else None
@@ -92,9 +104,12 @@ def _run_chat_turn(
                 "language": lang,
                 "intent": intent,
                 "ai_mode": ai_mode,
+                "gemini_configured": gemini_configured,
+                "merged_profile": merged_profile,
                 "citations": [c.model_dump() for c in citations],
                 "scheme_cards": [c.model_dump() for c in scheme_cards],
                 "eligibility_results": elig_results,
+                "followup_questions": [q.model_dump() for q in followup_questions],
                 "live_gov_results": [g.model_dump() for g in live_gov_results],
             },
             created_at=now,
@@ -110,8 +125,10 @@ def _run_chat_turn(
         scheme_cards=scheme_cards,
         citations=citations,
         eligibility_results=elig_results,
+        followup_questions=followup_questions,
         live_gov_results=live_gov_results,
         ai_mode=ai_mode,
+        gemini_configured=gemini_configured,
         created_at=now,
     )
 

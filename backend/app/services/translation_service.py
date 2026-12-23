@@ -60,19 +60,19 @@ NATIVE_CHAT_PREAMBLES: Dict[str, str] = {
 }
 
 NATIVE_STATUS_LABELS: Dict[str, Dict[str, str]] = {
-    "en": {"ELIGIBLE": "Eligible", "POTENTIALLY_ELIGIBLE": "Potentially Eligible", "NOT_ELIGIBLE": "Not Eligible"},
-    "hi": {"ELIGIBLE": "पात्र", "POTENTIALLY_ELIGIBLE": "संभावित पात्र", "NOT_ELIGIBLE": "पात्र नहीं"},
-    "bn": {"ELIGIBLE": "যোগ্য", "POTENTIALLY_ELIGIBLE": "সম্ভাব্য যোগ্য", "NOT_ELIGIBLE": "যোগ্য নন"},
-    "te": {"ELIGIBLE": "అర్హులు", "POTENTIALLY_ELIGIBLE": "సందేహాస్పద అర్హత", "NOT_ELIGIBLE": "అర్హులు కారు"},
-    "mr": {"ELIGIBLE": "पात्र", "POTENTIALLY_ELIGIBLE": "संभाव्य पात्र", "NOT_ELIGIBLE": "पात्र नाही"},
-    "ta": {"ELIGIBLE": "தகுதியானவர்", "POTENTIALLY_ELIGIBLE": "சாத்தியமான தகுதி", "NOT_ELIGIBLE": "தகுதியில்லை"},
-    "gu": {"ELIGIBLE": "પાત્ર", "POTENTIALLY_ELIGIBLE": "સંભવિત પાત્ર", "NOT_ELIGIBLE": "પાત્ર નથી"},
-    "kn": {"ELIGIBLE": "ಅರ್ಹರು", "POTENTIALLY_ELIGIBLE": "ಸಂಭವನೀಯ ಅರ್ಹತೆ", "NOT_ELIGIBLE": "ಅರ್ಹರಲ್ಲ"},
-    "ml": {"ELIGIBLE": "യോഗ്യൻ", "POTENTIALLY_ELIGIBLE": "സാധ്യതയുള്ള യോഗ്യത", "NOT_ELIGIBLE": "യോഗ്യമല്ല"},
-    "pa": {"ELIGIBLE": "ਯੋਗ", "POTENTIALLY_ELIGIBLE": "ਸੰਭਾਵਿਤ ਯੋਗ", "NOT_ELIGIBLE": "ਯੋਗ ਨਹੀਂ"},
-    "or": {"ELIGIBLE": "ଯୋଗ୍ୟ", "POTENTIALLY_ELIGIBLE": "ସମ୍ଭାବ୍ୟ ଯୋଗ୍ୟ", "NOT_ELIGIBLE": "ଯୋଗ୍ୟ ନୁହଁନ୍ତି"},
-    "as": {"ELIGIBLE": "যোগ্য", "POTENTIALLY_ELIGIBLE": "সম্ভাব্য যোগ্য", "NOT_ELIGIBLE": "যোগ্য নহয়"},
-    "ur": {"ELIGIBLE": "اہل", "POTENTIALLY_ELIGIBLE": "ممکنہ اہل", "NOT_ELIGIBLE": "نااہل"},
+    "en": {"ELIGIBLE": "Eligible", "POTENTIALLY_ELIGIBLE": "Potentially Eligible", "NEEDS_VERIFICATION": "Needs Official Verification", "NOT_ELIGIBLE": "Not Eligible"},
+    "hi": {"ELIGIBLE": "पात्र", "POTENTIALLY_ELIGIBLE": "संभावित पात्र", "NEEDS_VERIFICATION": "सत्यापन आवश्यक", "NOT_ELIGIBLE": "पात्र नहीं"},
+    "bn": {"ELIGIBLE": "যোগ্য", "POTENTIALLY_ELIGIBLE": "সম্ভাব্য যোগ্য", "NEEDS_VERIFICATION": "যাচাই প্রয়োজন", "NOT_ELIGIBLE": "যোগ্য নন"},
+    "te": {"ELIGIBLE": "అర్హులు", "POTENTIALLY_ELIGIBLE": "సందేహాస్పద అర్హత", "NEEDS_VERIFICATION": "ధృవీకరణ అవసరం", "NOT_ELIGIBLE": "అర్హులు కారు"},
+    "mr": {"ELIGIBLE": "पात्र", "POTENTIALLY_ELIGIBLE": "संभाव्य पात्र", "NEEDS_VERIFICATION": "पडताळणी आवश्यक", "NOT_ELIGIBLE": "पात्र नाही"},
+    "ta": {"ELIGIBLE": "தகுதியானவர்", "POTENTIALLY_ELIGIBLE": "சாத்தியமான தகுதி", "NEEDS_VERIFICATION": "சரிபார்ப்பு தேவை", "NOT_ELIGIBLE": "தகுதியில்லை"},
+    "gu": {"ELIGIBLE": "પાત્ર", "POTENTIALLY_ELIGIBLE": "સંભવિત પાત્ર", "NEEDS_VERIFICATION": "ચકાસણી જરૂરી", "NOT_ELIGIBLE": "પાત્ર નથી"},
+    "kn": {"ELIGIBLE": "ಅರ್ಹರು", "POTENTIALLY_ELIGIBLE": "ಸಂಭವನೀಯ ಅರ್ಹತೆ", "NEEDS_VERIFICATION": "ಪರಿಶೀಲನೆ ಅಗತ್ಯ", "NOT_ELIGIBLE": "ಅರ್ಹರಲ್ಲ"},
+    "ml": {"ELIGIBLE": "യോഗ്യൻ", "POTENTIALLY_ELIGIBLE": "സാധ്യതയുള്ള യോഗ്യത", "NEEDS_VERIFICATION": "പരിശോധന ആവശ്യമാണ്", "NOT_ELIGIBLE": "യോഗ്യമല്ല"},
+    "pa": {"ELIGIBLE": "ਯੋਗ", "POTENTIALLY_ELIGIBLE": "ਸੰਭਾਵਿਤ ਯੋਗ", "NEEDS_VERIFICATION": "ਤਸਦੀਕ ਲੋੜੀਂਦੀ", "NOT_ELIGIBLE": "ਯੋਗ ਨਹੀਂ"},
+    "or": {"ELIGIBLE": "ଯୋଗ୍ୟ", "POTENTIALLY_ELIGIBLE": "ସମ୍ଭାବ୍ୟ ଯୋଗ୍ୟ", "NEEDS_VERIFICATION": "ଯାଞ୍ଚ ଆବଶ୍ୟକ", "NOT_ELIGIBLE": "ଯୋଗ୍ୟ ନୁହଁନ୍ତି"},
+    "as": {"ELIGIBLE": "যোগ্য", "POTENTIALLY_ELIGIBLE": "সম্ভাব্য যোগ্য", "NEEDS_VERIFICATION": "সত্যাপন আৱশ্যক", "NOT_ELIGIBLE": "যোগ্য নহয়"},
+    "ur": {"ELIGIBLE": "اہل", "POTENTIALLY_ELIGIBLE": "ممکنہ اہل", "NEEDS_VERIFICATION": "تصدیق درکار", "NOT_ELIGIBLE": "نااہل"},
 }
 
 

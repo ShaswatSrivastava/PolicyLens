@@ -12,6 +12,10 @@ def test_pm_kisan_eligible_farmer():
     profile = {
         "land_ownership": True,
         "occupation": "farmer",
+        "is_land_cultivable": True,
+        "land_in_own_name": "yes",
+        "land_cutoff_compliant": "before_feb_2019",
+        "pmkisan_ekyc_status": "both_completed",
         "is_income_tax_payer": False,
         "is_govt_employee": False,
         "monthly_pension": 0,
@@ -20,9 +24,17 @@ def test_pm_kisan_eligible_farmer():
         scheme["id"], scheme["name"], scheme["name_hi"], scheme["rule_definition"], profile
     )
     assert res.status == "ELIGIBLE"
-    assert len(res.conditions_passed) >= 2
+    assert len(res.conditions_passed) >= 5
     assert res.conditions_failed == []
     assert res.exclusions_triggered == []
+
+    # Pending eKYC transitions PM-KISAN cleanly to NEEDS_VERIFICATION instead of ELIGIBLE or NOT_ELIGIBLE
+    pending_profile = {**profile, "pmkisan_ekyc_status": "registration_only"}
+    res_pending = engine.evaluate_scheme(
+        scheme["id"], scheme["name"], scheme["name_hi"], scheme["rule_definition"], pending_profile
+    )
+    assert res_pending.status == "NEEDS_VERIFICATION"
+    assert "pmkisan.gov.in" in (res_pending.verification_portal or "")
 
 
 def test_pm_kisan_hard_exclusion_income_tax_payer():
@@ -144,7 +156,7 @@ def test_or_and_nested_conditions_pm_jay_and_ssy():
     )
     assert res_72.status == "ELIGIBLE"
 
-    # Urban domestic worker is eligible via nested AND inside OR
+    # Urban domestic worker (<70) passes occupation check but requires official NHA database verification
     res_urban_worker = engine.evaluate_scheme(
         pmjay["id"],
         pmjay["name"],
@@ -152,7 +164,8 @@ def test_or_and_nested_conditions_pm_jay_and_ssy():
         pmjay["rule_definition"],
         {"age": 35, "urban_or_rural": "urban", "occupation": "domestic_worker"},
     )
-    assert res_urban_worker.status == "ELIGIBLE"
+    assert res_urban_worker.status == "NEEDS_VERIFICATION"
+    assert "beneficiary.nha.gov.in" in (res_urban_worker.verification_portal or "")
 
     # Sukanya Samriddhi: girl child under 10 OR parent with girl child under 10
     ssy = RULES_BY_ID["SUKANYA_SAMRIDDHI"]

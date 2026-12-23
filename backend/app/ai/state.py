@@ -18,11 +18,14 @@ class AgentState(TypedDict, total=False):
     extracted_profile: Dict[str, Any]
     merged_profile: Dict[str, Any]
     matched_schemes: List[Dict[str, Any]]
+    filtered_out_reasons: List[Dict[str, str]]
     local_match_found: bool
     live_gov_results: List[Dict[str, Any]]
     live_search_mode: str
     live_search_summary: str
     eligibility_results: List[Dict[str, Any]]
+    missing_fields_by_scheme: Dict[str, List[str]]
+    followup_questions: List[Dict[str, Any]]
     retrieved_docs: List[Dict[str, Any]]
     citations: List[Dict[str, Any]]
     scheme_cards: List[Dict[str, Any]]
@@ -31,4 +34,5 @@ class AgentState(TypedDict, total=False):
     draft_reply: str
     final_reply: str
     ai_mode: str
+    gemini_configured: bool
     validation_notes: List[str]

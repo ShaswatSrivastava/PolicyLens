@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.scheme import RequiredDocumentOut
 
-EligibilityStatus = Literal["ELIGIBLE", "POTENTIALLY_ELIGIBLE", "NOT_ELIGIBLE"]
+EligibilityStatus = Literal["ELIGIBLE", "POTENTIALLY_ELIGIBLE", "NOT_ELIGIBLE", "NEEDS_VERIFICATION"]
 
 
 class EligibilityProfileInput(BaseModel):
@@ -41,6 +41,14 @@ class EligibilityProfileInput(BaseModel):
     monthly_pension: Optional[float] = Field(default=None, ge=0)
     has_bank_account: Optional[bool] = None
     availing_other_scholarship: Optional[bool] = None
+    is_land_cultivable: Optional[bool] = None
+    land_in_own_name: Optional[str] = None  # "yes" | "no" | "joint"
+    land_cutoff_compliant: Optional[str] = None  # "before_feb_2019" | "after_feb_2019" | "inherited" | "not_sure"
+    pmkisan_ekyc_status: Optional[str] = None  # "both_completed" | "registration_only" | "neither" | "not_sure"
+    owns_excess_irrigated_land: Optional[bool] = None
+    awaas_plus_listed: Optional[bool] = None
+    has_housing_deprivation: Optional[bool] = None
+    girl_child_savings_intent: Optional[bool] = None
     extra_attributes: Dict[str, Any] = Field(default_factory=dict)
 
     def to_flat_dict(self) -> Dict[str, Any]:
@@ -74,6 +82,9 @@ class SchemeEligibilityResult(BaseModel):
     exclusions_triggered: List[str] = []
     explanation: str
     ai_explanation: Optional[str] = None
+    recommended_action: Optional[str] = None
+    verification_reason: Optional[str] = None
+    verification_portal: Optional[str] = None
     required_documents: List[RequiredDocumentOut] = []
     official_url: str
     rule_source: str
@@ -88,6 +99,7 @@ class EligibilityCheckResponse(BaseModel):
     total_evaluated: int
     eligible: List[SchemeEligibilityResult]
     potentially_eligible: List[SchemeEligibilityResult]
+    needs_verification: List[SchemeEligibilityResult] = []
     not_eligible: List[SchemeEligibilityResult]
 
 

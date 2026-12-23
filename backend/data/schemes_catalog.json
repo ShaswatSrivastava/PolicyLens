@@ -1559,8 +1559,8 @@
     "target_beneficiaries": "Houseless & Kachcha-Dwelling Rural Households (SECC / Awaas+)",
     "benefits": "₹1.20 lakh unit assistance (₹1.30 lakh in hilly/difficult/IAP areas) + 90/95 days MGNREGA unskilled wage convergence.",
     "benefits_hi": "पक्का घर निर्माण हेतु ₹1.20 लाख (पहाड़ी क्षेत्रों में ₹1.30 लाख) एवं मनरेगा मजदूरी सहायता।",
-    "eligibility_summary": "Rural families without a pucca house identified under SECC 2011 / Awaas+ deprivation parameters.",
-    "eligibility_summary_hi": "SECC / आवास+ सूची में शामिल बिना पक्के मकान वाले ग्रामीण परिवार।",
+    "eligibility_summary": "Rural families without a pucca house identified under SECC 2011 / Awaas+ survey (note: 2 acres unirrigated land does not auto-disqualify; updated rules distinguish irrigated vs unirrigated land limits).",
+    "eligibility_summary_hi": "SECC 2011 / आवास+ सर्वेक्षण में शामिल बिना पक्के मकान वाले ग्रामीण परिवार।",
     "exclusion_summary": [
       "Subject to official portal guidelines, Aadhaar e-KYC, and departmental verification."
     ],
@@ -1595,6 +1595,15 @@
             "description_hi": "परिवार के पास पहले से पक्का मकान नहीं होना चाहिए",
             "missing_prompt": "Provide owns pucca house",
             "missing_prompt_hi": "owns pucca house की जानकारी दर्ज करें"
+          },
+          {
+            "field": "awaas_plus_listed",
+            "operator": "eq",
+            "value": true,
+            "description": "Included in SECC 2011 / Awaas+ rural housing survey",
+            "description_hi": "SECC 2011 / आवास+ ग्रामीण आवास सर्वेक्षण में शामिल",
+            "missing_prompt": "Provide awaas plus listed",
+            "missing_prompt_hi": "awaas plus listed की जानकारी दर्ज करें"
           }
         ]
       },
@@ -1620,6 +1629,17 @@
           "missing_prompt_hi": "is govt employee की पुष्टि करें",
           "not_excluded_label": "Not a regular government employee",
           "not_excluded_label_hi": "सरकारी कर्मचारी नहीं हैं"
+        },
+        {
+          "field": "owns_excess_irrigated_land",
+          "operator": "eq",
+          "value": true,
+          "description": "Excluded: Owns 2.5+ acres of irrigated land (with irrigation equipment) or 5+ acres unirrigated land under updated PMAY-G exclusion rules",
+          "description_hi": "अपवर्जित: अद्यतन PMAY-G नियमों के अनुसार 2.5+ एकड़ सिंचित या 5+ एकड़ असिंचित भूमि स्वामित्व",
+          "missing_prompt": "Confirm whether your land is below PMAY-G irrigated (2.5 acre) / unirrigated (5 acre) exclusion limits",
+          "missing_prompt_hi": "पुष्टि करें कि आपकी भूमि PMAY-G सिंचित/असिंचित अपवर्जन सीमा से कम है",
+          "not_excluded_label": "Does not exceed irrigated/unirrigated land exclusion ceiling",
+          "not_excluded_label_hi": "सिंचित/असिंचित भूमि की अपवर्जन सीमा से कम है"
         }
       ]
     },

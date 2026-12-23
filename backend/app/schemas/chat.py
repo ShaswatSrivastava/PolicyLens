@@ -16,6 +16,21 @@ class ChatCitation(BaseModel):
     snippet: str
 
 
+class FollowUpOption(BaseModel):
+    label: str
+    label_hi: str = ""
+    value: Any
+
+
+class FollowUpQuestion(BaseModel):
+    id: str
+    scheme_id: str
+    field: str
+    question: str
+    question_hi: str = ""
+    options: List[FollowUpOption] = []
+
+
 class ChatSchemeCard(BaseModel):
     id: str
     name: str
@@ -24,6 +39,9 @@ class ChatSchemeCard(BaseModel):
     benefits: str
     official_url: str
     eligibility_status: Optional[str] = None
+    recommended_action: Optional[str] = None
+    verification_portal: Optional[str] = None
+    evidence: List[ChatCitation] = []
 
 
 class ChatRequest(BaseModel):
@@ -50,8 +68,10 @@ class ChatResponse(BaseModel):
     scheme_cards: List[ChatSchemeCard] = []
     citations: List[ChatCitation] = []
     eligibility_results: List[Dict[str, Any]] = []
+    followup_questions: List[FollowUpQuestion] = []
     live_gov_results: List[LiveGovResult] = []
     ai_mode: str  # "gemini_rag" | "deterministic_rag_fallback"
+    gemini_configured: bool = False
     created_at: datetime
 
 

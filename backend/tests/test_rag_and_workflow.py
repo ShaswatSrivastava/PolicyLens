@@ -148,3 +148,37 @@ def test_chat_history_isolation_for_unauthenticated_users(client):
     )
     assert auth_hist.status_code == 200
     assert len(auth_hist.json()["messages"]) == 2
+
+
+def test_state_and_land_extraction_produces_ranked_state_aware_results(client):
+    mp_resp = client.post(
+        "/api/chat",
+        json={
+            "message": "My annual income is ₹1.5 lakh. I live in rural Madhya Pradesh, own 2 acres of land, and want financial assistance. Which government schemes can I apply for?"
+        },
+    )
+    assert mp_resp.status_code == 200
+    mp_data = mp_resp.json()
+    mp_card_ids = [c["id"] for c in mp_data["scheme_cards"]]
+    assert "PMAY_U_2" not in mp_card_ids  # Rural applicant should not see NOT_ELIGIBLE urban scheme
+    assert "PM_USP_CSSS" not in mp_card_ids  # No academic intent -> Scholarship filtered out
+    assert "SUKANYA_SAMRIDDHI" not in mp_card_ids  # No girl child -> SSY filtered out
+    assert "PM_KISAN" in mp_card_ids
+    assert "PM_JAY" in mp_card_ids
+    assert len(mp_data["followup_questions"]) >= 4  # Asks PM-KISAN clarification questions
+    mp_elig_ids = {r["scheme_id"] for r in mp_data["eligibility_results"]}
+    assert "MP_LADLI_BEHNA" in mp_elig_ids
+    assert "DL_LADLI_SCHEME" not in mp_elig_ids
+
+    dl_resp = client.post(
+        "/api/chat",
+        json={
+            "message": "My annual income is ₹1.5 lakh. I live in rural Delhi, own 2 acres of land, and want financial assistance. Which government schemes can I apply for?"
+        },
+    )
+    assert dl_resp.status_code == 200
+    dl_elig_ids = {r["scheme_id"] for r in dl_resp.json()["eligibility_results"]}
+    assert "DL_LADLI_SCHEME" not in dl_elig_ids  # Correctly filtered out (no girl-child/student intent)
+    assert "MP_LADLI_BEHNA" not in dl_elig_ids  # Location filter excludes Madhya Pradesh scheme
+    assert "PM_KISAN" in dl_elig_ids
+

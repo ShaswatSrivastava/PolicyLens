@@ -70,10 +70,10 @@ SCHEMES_SEED: List[Dict[str, Any]] = [
                         "field": "land_ownership",
                         "operator": "eq",
                         "value": True,
-                        "description": "Family owns cultivable land as per state/UT land records",
-                        "description_hi": "परिवार के पास राज्य/केंद्र शासित प्रदेश के रिकॉर्ड के अनुसार कृषि योग्य भूमि है",
-                        "missing_prompt": "Confirm whether your family owns cultivable land",
-                        "missing_prompt_hi": "पुष्टि करें कि क्या आपके परिवार के पास कृषि योग्य भूमि है",
+                        "description": "Family owns land as per state/UT land records",
+                        "description_hi": "परिवार के पास राज्य/केंद्र शासित प्रदेश के रिकॉर्ड के अनुसार भूमि है",
+                        "missing_prompt": "Confirm whether your family owns agricultural land",
+                        "missing_prompt_hi": "पुष्टि करें कि क्या आपके परिवार के पास कृषि भूमि है",
                     },
                     {
                         "field": "occupation",
@@ -83,6 +83,33 @@ SCHEMES_SEED: List[Dict[str, Any]] = [
                         "description_hi": "मुख्य व्यवसाय खेती / कृषि है",
                         "missing_prompt": "Specify your primary occupation (e.g., Farmer)",
                         "missing_prompt_hi": "अपना मुख्य व्यवसाय बताएं (जैसे किसान)",
+                    },
+                    {
+                        "field": "is_land_cultivable",
+                        "operator": "eq",
+                        "value": True,
+                        "description": "Land is cultivable agricultural land",
+                        "description_hi": "भूमि कृषि योग्य (खेती लायक) है",
+                        "missing_prompt": "Confirm whether your land is cultivable agricultural land",
+                        "missing_prompt_hi": "पुष्टि करें कि आपकी भूमि खेती योग्य कृषि भूमि है या नहीं",
+                    },
+                    {
+                        "field": "land_in_own_name",
+                        "operator": "in",
+                        "value": ["yes", "joint", True],
+                        "description": "Agricultural land is recorded in applicant's name or eligible family records",
+                        "description_hi": "कृषि भूमि आवेदक के नाम या पात्र परिवार के रिकॉर्ड में दर्ज है",
+                        "missing_prompt": "Confirm if agricultural land is registered in your name or joint family records",
+                        "missing_prompt_hi": "पुष्टि करें कि कृषि भूमि आपके नाम या संयुक्त परिवार के नाम दर्ज है या नहीं",
+                    },
+                    {
+                        "field": "land_cutoff_compliant",
+                        "operator": "in",
+                        "value": ["before_feb_2019", "inherited", True],
+                        "description": "Land ownership complies with PM-KISAN cut-off / inheritance guidelines (acquired before 1 Feb 2019 or inherited)",
+                        "description_hi": "भूमि स्वामित्व 1 फरवरी 2019 की समय-सीमा या उत्तराधिकार नियम के अनुरूप है",
+                        "missing_prompt": "Specify when you acquired ownership of the land (before 1 Feb 2019 or inherited)",
+                        "missing_prompt_hi": "बताएं कि आपने भूमि का स्वामित्व कब प्राप्त किया (1 फरवरी 2019 से पहले या विरासत)",
                     },
                 ],
             },
@@ -130,6 +157,13 @@ SCHEMES_SEED: List[Dict[str, Any]] = [
                     "not_excluded_label_hi": "अपवर्जित पंजीकृत पेशेवर श्रेणी में नहीं",
                 },
             ],
+            "verification": {
+                "completed_when_eq_field": "pmkisan_ekyc_status",
+                "completed_when_eq_value": "both_completed",
+                "portal_url": "https://pmkisan.gov.in",
+                "reason": "Mandatory PM-KISAN registration and Aadhaar eKYC completion must be verified on pmkisan.gov.in.",
+                "reason_hi": "pmkisan.gov.in पर पीएम-किसान पंजीकरण और आधार eKYC पूर्ण होना सत्यापित करना आवश्यक है।",
+            },
         },
         "documents": [
             ("Aadhaar Card", "आधार कार्ड", "Mandatory for identity verification and e-KYC.", True, None),
@@ -239,17 +273,43 @@ SCHEMES_SEED: List[Dict[str, Any]] = [
                                 "description_hi": "ग्रामीण क्षेत्र में निवास",
                             },
                             {
-                                "field": "social_category",
-                                "operator": "in",
-                                "value": ["SC", "ST"],
-                                "description": "Rural SC/ST household priority under SECC 2011",
-                                "description_hi": "SECC 2011 के तहत ग्रामीण अनुसूचित जाति/जनजाति परिवार",
+                                "logic": "OR",
+                                "description": "Meets rural SC/ST or housing deprivation category under SECC 2011",
+                                "description_hi": "SECC 2011 के तहत ग्रामीण SC/ST या आवास वंचित श्रेणी",
+                                "conditions": [
+                                    {
+                                        "field": "social_category",
+                                        "operator": "in",
+                                        "value": ["SC", "ST"],
+                                        "description": "Rural SC/ST household priority under SECC 2011",
+                                        "description_hi": "SECC 2011 के तहत ग्रामीण अनुसूचित जाति/जनजाति परिवार",
+                                    },
+                                    {
+                                        "field": "has_housing_deprivation",
+                                        "operator": "eq",
+                                        "value": True,
+                                        "description": "Rural household meeting SECC housing/deprivation criteria",
+                                        "description_hi": "SECC आवास/वंचित मानदंड पूरा करने वाला ग्रामीण परिवार",
+                                    },
+                                ],
                             },
                         ],
                     },
                 ],
             },
             "exclusion": [],
+            "verification": {
+                "required": True,
+                "on_unknown_with_profile": True,
+                "skip_when": {
+                    "field": "age",
+                    "operator": "gte",
+                    "value": 70,
+                },
+                "portal_url": "https://beneficiary.nha.gov.in",
+                "reason": "PM-JAY eligibility depends on official SECC 2011 deprivation / household / SC-ST / state beneficiary database lookup (not income alone). Verify your family record on beneficiary.nha.gov.in.",
+                "reason_hi": "PM-JAY पात्रता केवल आय पर नहीं बल्कि आधिकारिक SECC 2011 वंचित मानदंड / राज्य लाभार्थी डेटाबेस पर निर्भर करती है। कृपया beneficiary.nha.gov.in पर जांचें।",
+            },
         },
         "documents": [
             ("Aadhaar Card", "आधार कार्ड", "Mandatory for identity verification and biometric/OTP e-KYC.", True, None),
@@ -785,6 +845,10 @@ def seed_database(db: Session) -> None:
                         condition_note=condition_note,
                     )
                 )
+        elif existing.id in ("PM_KISAN", "PM_JAY", "PMAY_GRAMIN") and existing.eligibility_rule:
+            existing.eligibility_rule.rule_definition = item["rule_definition"]
+            existing.eligibility_rule.rule_source = item["rule_source"]
+            existing.eligibility_rule.verification_status = item["verification_status"]
 
     # Create a non-privileged demo citizen account for quick evaluation if missing
     demo_email = "demo@policylens.in"

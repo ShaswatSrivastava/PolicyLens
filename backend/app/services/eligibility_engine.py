@@ -52,11 +52,14 @@ class EngineResult:
     scheme_id: str
     scheme_name: str
     scheme_name_hi: str
-    status: str  # ELIGIBLE | POTENTIALLY_ELIGIBLE | NOT_ELIGIBLE
+    status: str  # ELIGIBLE | POTENTIALLY_ELIGIBLE | NEEDS_VERIFICATION | NOT_ELIGIBLE
     conditions_passed: List[str] = field(default_factory=list)
     conditions_failed: List[str] = field(default_factory=list)
     missing_information: List[str] = field(default_factory=list)
     exclusions_triggered: List[str] = field(default_factory=list)
+    recommended_action: str = "Verify"
+    verification_reason: Optional[str] = None
+    verification_portal: Optional[str] = None
     explanation: str = ""
     disclaimer: str = DISCLAIMER_EN
 
@@ -369,13 +372,64 @@ class EligibilityEngine:
                 if pass_label and pass_label not in passed:
                     passed.append(pass_label)
 
-        # Determine overall deterministic status
+        # Optional official verification / database lookup rule (`verification`)
+        verification_cfg = rule_definition.get("verification") or {}
+        verification_reason: Optional[str] = None
+        verification_portal: Optional[str] = verification_cfg.get("portal_url")
+        has_any_profile_input = any(not _is_missing(v) for v in profile.values())
+
+        skip_verification = False
+        if verification_cfg.get("skip_when"):
+            skip_outcome = self.evaluate_node(
+                verification_cfg["skip_when"], profile, language=language, record_details=False
+            )
+            if skip_outcome == EvalOutcome.PASS:
+                skip_verification = True
+
+        # Check eKYC / registration field if configured inside verification block
+        ekyc_pending = False
+        ekyc_field = verification_cfg.get("completed_when_eq_field")
+        ekyc_expected = verification_cfg.get("completed_when_eq_value")
+        if ekyc_field:
+            ekyc_val = profile.get(ekyc_field)
+            if not _is_missing(ekyc_val) and _normalize_value(ekyc_val) != _normalize_value(ekyc_expected):
+                ekyc_pending = True
+
+        # Determine overall deterministic 4-status classification
         if exclusions_triggered or inclusion_outcome == EvalOutcome.FAIL:
             status = "NOT_ELIGIBLE"
+            recommended_action = "Excluded"
+        elif (
+            has_any_profile_input
+            and not skip_verification
+            and verification_cfg.get("on_unknown_with_profile")
+            and (inclusion_outcome == EvalOutcome.UNKNOWN or exclusion_unknown)
+        ):
+            status = "NEEDS_VERIFICATION"
+            recommended_action = "Verify"
+            verification_reason = (
+                verification_cfg.get("reason_hi") or verification_cfg.get("reason")
+                if language == "hi"
+                else verification_cfg.get("reason")
+            )
+            if verification_reason and verification_reason not in missing:
+                missing.append(verification_reason)
         elif inclusion_outcome == EvalOutcome.UNKNOWN or exclusion_unknown:
             status = "POTENTIALLY_ELIGIBLE"
+            recommended_action = "Conditional" if scheme_id == "PMAY_GRAMIN" else "Investigate"
+        elif not skip_verification and (verification_cfg.get("required") or ekyc_pending):
+            status = "NEEDS_VERIFICATION"
+            recommended_action = "Verify"
+            verification_reason = (
+                verification_cfg.get("reason_hi") or verification_cfg.get("reason")
+                if language == "hi"
+                else verification_cfg.get("reason")
+            )
+            if verification_reason and verification_reason not in missing:
+                missing.append(verification_reason)
         else:
             status = "ELIGIBLE"
+            recommended_action = "Apply"
 
         from app.services.translation_service import get_disclaimer, normalize_lang
 
@@ -387,6 +441,8 @@ class EligibilityEngine:
             failed=failed,
             missing=missing,
             exclusions=exclusions_triggered,
+            verification_reason=verification_reason,
+            verification_portal=verification_portal,
             language=norm_lang,
         )
 
@@ -399,6 +455,9 @@ class EligibilityEngine:
             conditions_failed=failed,
             missing_information=missing,
             exclusions_triggered=exclusions_triggered,
+            recommended_action=recommended_action,
+            verification_reason=verification_reason,
+            verification_portal=verification_portal,
             explanation=explanation,
             disclaimer=get_disclaimer(norm_lang),
         )
@@ -411,7 +470,9 @@ class EligibilityEngine:
         failed: List[str],
         missing: List[str],
         exclusions: List[str],
-        language: str,
+        verification_reason: Optional[str] = None,
+        verification_portal: Optional[str] = None,
+        language: str = "en",
     ) -> str:
         """Generate a deterministic, human-readable explanation in English or Hindi."""
         if language == "hi":
@@ -421,10 +482,14 @@ class EligibilityEngine:
                     f"({len(passed)} शर्तें पूर्ण) और कोई बहिष्करण लागू नहीं होता। "
                     f"आधिकारिक पोर्टल पर दस्तावेज़ सत्यापन के बाद आवेदन करें।"
                 )
+            if status == "NEEDS_VERIFICATION":
+                portal_note = f" ({verification_portal})" if verification_portal else ""
+                reason_note = verification_reason or "आधिकारिक सरकारी डेटाबेस / eKYC सत्यापन आवश्यक है।"
+                return f"{scheme_name} के लिए आधिकारिक सत्यापन आवश्यक है{portal_note}: {reason_note}"
             if status == "POTENTIALLY_ELIGIBLE":
                 return (
                     f"आप उपलब्ध जानकारी के आधार पर {scheme_name} के लिए संभावित रूप से पात्र दिखते हैं, "
-                    f"लेकिन अंतिम पुष्टि के लिए {len(missing)} अतिरिक्त जानकारी/सत्यापन आवश्यक है।"
+                    f"लेकिन अंतिम पुष्टि के लिए {len(missing)} अतिरिक्त जानकारी आवश्यक है।"
                 )
             reasons = len(failed) + len(exclusions)
             return (
@@ -438,6 +503,10 @@ class EligibilityEngine:
                 f"({len(passed)} criteria met) with no exclusion criteria triggered. "
                 f"Proceed with official document verification on the government portal."
             )
+        if status == "NEEDS_VERIFICATION":
+            portal_note = f" ({verification_portal})" if verification_portal else ""
+            reason_note = verification_reason or "Official government database lookup or eKYC confirmation is required."
+            return f"Official government verification required for {scheme_name}{portal_note}: {reason_note}"
         if status == "POTENTIALLY_ELIGIBLE":
             return (
                 f"You appear potentially eligible for {scheme_name} based on the information provided, "

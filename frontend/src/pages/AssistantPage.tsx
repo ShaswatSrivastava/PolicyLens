@@ -20,6 +20,7 @@ import type {
   ChatConversationSummary,
   ChatResponse,
   ChatSchemeCard,
+  FollowUpQuestion,
   LiveGovResult,
 } from "@/types";
 import { Badge } from "@/components/ui/Badge";
@@ -32,8 +33,10 @@ interface MessageItem {
   content: string;
   scheme_cards?: ChatSchemeCard[];
   citations?: ChatCitation[];
+  followup_questions?: FollowUpQuestion[];
   live_gov_results?: LiveGovResult[];
   ai_mode?: string;
+  gemini_configured?: boolean;
 }
 
 const SUGGESTED_QUESTIONS = [
@@ -56,9 +59,16 @@ export function AssistantPage() {
   const [sending, setSending] = useState(false);
   const [savingUrl, setSavingUrl] = useState<string | null>(null);
   const [savedSchemes, setSavedSchemes] = useState<Record<string, string>>({});
+  const [geminiAvailable, setGeminiAvailable] = useState<boolean | null>(null);
+  const [followupDraft, setFollowupDraft] = useState<Record<string, unknown>>({});
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    fetch(`${API_BASE_URL}/health`)
+      .then((r) => r.json())
+      .then((h) => setGeminiAvailable(Boolean(h?.gemini_configured)))
+      .catch(() => setGeminiAvailable(null));
+
     const initialConvId = searchParams.get("conversation_id");
     if (initialConvId) {
       loadConversation(initialConvId);
@@ -101,7 +111,10 @@ export function AssistantPage() {
     setMessages([]);
   };
 
-  const sendMessage = async (textOverride?: string) => {
+  const sendMessage = async (
+    textOverride?: string,
+    profileOverride?: Record<string, unknown>
+  ) => {
     const query = (textOverride ?? input).trim();
     if (!query || sending) return;
 
@@ -132,6 +145,7 @@ export function AssistantPage() {
           message: query,
           conversation_id: conversationId,
           language,
+          ...(profileOverride ? { profile_override: profileOverride } : {}),
         }),
       });
 
@@ -140,8 +154,13 @@ export function AssistantPage() {
           message: query,
           conversation_id: conversationId,
           language,
+          ...(profileOverride ? { profile_override: profileOverride } : {}),
         });
         setConversationId(fallback.conversation_id);
+        if (typeof fallback.gemini_configured === "boolean") {
+          setGeminiAvailable(fallback.gemini_configured);
+        }
+        setFollowupDraft({});
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantMsgId
@@ -150,8 +169,10 @@ export function AssistantPage() {
                   content: fallback.reply,
                   scheme_cards: fallback.scheme_cards,
                   citations: fallback.citations,
+                  followup_questions: fallback.followup_questions || [],
                   live_gov_results: fallback.live_gov_results || [],
                   ai_mode: fallback.ai_mode,
+                  gemini_configured: fallback.gemini_configured,
                 }
               : m
           )
@@ -182,6 +203,10 @@ export function AssistantPage() {
             } else if (parsed.type === "done") {
               const payload: ChatResponse = parsed.payload;
               setConversationId(payload.conversation_id);
+              if (typeof payload.gemini_configured === "boolean") {
+                setGeminiAvailable(payload.gemini_configured);
+              }
+              setFollowupDraft({});
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantMsgId
@@ -190,8 +215,10 @@ export function AssistantPage() {
                         content: payload.reply,
                         scheme_cards: payload.scheme_cards,
                         citations: payload.citations,
+                        followup_questions: payload.followup_questions || [],
                         live_gov_results: payload.live_gov_results || [],
                         ai_mode: payload.ai_mode,
+                        gemini_configured: payload.gemini_configured,
                       }
                     : m
                 )
@@ -302,10 +329,17 @@ export function AssistantPage() {
                 )}
               </p>
             </div>
-            <Badge variant="blue">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {t("Grounded Sources", "सत्यापित स्रोत")}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={geminiAvailable ? "emerald" : "amber"}>
+                {geminiAvailable
+                  ? t("Gemini AI Active", "Gemini AI सक्रिय")
+                  : t("Deterministic Engine (Gemini Key Not Set)", "निश्चित नियम इंजन (Gemini अनुपलब्ध)")}
+              </Badge>
+              <Badge variant="blue">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {t("Grounded Sources", "सत्यापित स्रोत")}
+              </Badge>
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 h-[56vh] min-h-[380px] sm:h-[62vh]">
@@ -366,9 +400,11 @@ export function AssistantPage() {
                                   variant={
                                     card.eligibility_status === "ELIGIBLE"
                                       ? "emerald"
+                                      : card.eligibility_status === "NEEDS_VERIFICATION"
+                                      ? "blue"
                                       : card.eligibility_status === "POTENTIALLY_ELIGIBLE"
                                       ? "amber"
-                                      : "neutral"
+                                      : "rose"
                                   }
                                 >
                                   {card.eligibility_status.replace("_", " ")}
@@ -376,6 +412,12 @@ export function AssistantPage() {
                               )}
                             </div>
                             <p className="text-slate-600 line-clamp-2">{card.benefits}</p>
+                            {card.evidence && card.evidence.length > 0 && (
+                              <div className="rounded-lg bg-[#FAF8F5] border border-[#E5DFD5] p-2 text-[11px] text-[#4A5568]">
+                                <span className="font-semibold text-[#1E242B]">Evidence: </span>
+                                <span className="line-clamp-2">{card.evidence[0].snippet}</span>
+                              </div>
+                            )}
                             <div className="flex items-center justify-between pt-1">
                               <Link
                                 to={`/schemes/${card.id}`}
@@ -385,16 +427,89 @@ export function AssistantPage() {
                                 <ArrowRight className="h-3 w-3" />
                               </Link>
                               <a
-                                href={card.official_url}
+                                href={card.verification_portal || card.official_url}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-800"
                               >
-                                Portal <ExternalLink className="h-3 w-3" />
+                                {card.verification_portal ? t("Verify Portal", "सत्यापित पोर्टल") : "Portal"}{" "}
+                                <ExternalLink className="h-3 w-3" />
                               </a>
                             </div>
                           </div>
                         ))}
+                      </div>
+                    )}
+
+                    {msg.followup_questions && msg.followup_questions.length > 0 && (
+                      <div className="rounded-2xl border border-[#F6D5BE] bg-white p-4 space-y-3 text-xs">
+                        <div>
+                          <div className="font-bold text-[#1E242B] text-sm">
+                            {t("Eligibility Clarification Questions", "पात्रता स्पष्टीकरण प्रश्न")}
+                          </div>
+                          <p className="text-[#4A5568] mt-0.5">
+                            {t(
+                              "Answer these quick questions to turn 'Potentially Eligible' into a concrete assessment:",
+                              "सटीक पात्रता जांच के लिए इन प्रश्नों के उत्तर चुनें:"
+                            )}
+                          </p>
+                        </div>
+                        <div className="space-y-3">
+                          {msg.followup_questions.map((fq, qIdx) => (
+                            <div key={fq.id} className="space-y-1.5">
+                              <div className="font-semibold text-[#1E242B]">
+                                {qIdx + 1}. {language === "hi" && fq.question_hi ? fq.question_hi : fq.question}
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {fq.options.map((opt) => {
+                                  const selected =
+                                    Object.prototype.hasOwnProperty.call(followupDraft, fq.field) &&
+                                    followupDraft[fq.field] === opt.value;
+                                  return (
+                                    <button
+                                      key={opt.label}
+                                      type="button"
+                                      onClick={() =>
+                                        setFollowupDraft((prev) => ({
+                                          ...prev,
+                                          [fq.field]: opt.value,
+                                        }))
+                                      }
+                                      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                                        selected
+                                          ? "border-[#E86F1F] bg-[#E86F1F] text-white"
+                                          : "border-[#E5DFD5] bg-[#FAF8F5] text-[#1E242B] hover:border-[#E86F1F]"
+                                      }`}
+                                    >
+                                      {language === "hi" && opt.label_hi ? opt.label_hi : opt.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="flex items-center justify-between pt-1">
+                          <span className="text-[11px] text-[#4A5568]">
+                            Illustrative clarification only; does not replace official verification.
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="accent"
+                            disabled={sending || Object.keys(followupDraft).length === 0}
+                            onClick={() =>
+                              sendMessage(
+                                t(
+                                  "Submitted follow-up eligibility details.",
+                                  "पात्रता स्पष्टीकरण विवरण सबमिट किए गए।"
+                                ),
+                                followupDraft
+                              )
+                            }
+                          >
+                            {t("Submit answers", "उत्तर जमा करें")}
+                          </Button>
+                        </div>
                       </div>
                     )}
 
