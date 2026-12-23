@@ -171,20 +171,20 @@
     "id": "AGRI_INFRA_FUND",
     "name": "Agriculture Infrastructure Fund (AIF)",
     "name_hi": "कृषि अवसंरचना कोष (AIF)",
-    "short_description": "Medium-to-long-term debt financing with 3% interest subvention and credit guarantee for post-harvest farm infrastructure.",
-    "short_description_hi": "फसल कटाई के बाद बुनियादी ढांचे के लिए 3% ब्याज छूट के साथ ₹2 करोड़ तक का ऋण समर्थन।",
-    "description": "Agriculture Infrastructure Fund (AIF) is administered by Ministry of Agriculture & Farmers Welfare (Central - All India). Medium-to-long-term debt financing with 3% interest subvention and credit guarantee for post-harvest farm infrastructure.",
-    "description_hi": "कृषि अवसंरचना कोष (AIF) (Ministry of Agriculture & Farmers Welfare, All India) द्वारा संचालित योजना है। फसल कटाई के बाद बुनियादी ढांचे के लिए 3% ब्याज छूट के साथ ₹2 करोड़ तक का ऋण समर्थन।",
+    "short_description": "Medium-to-long-term debt financing with 3% interest subvention and credit guarantee for post-harvest farm infrastructure projects.",
+    "short_description_hi": "फसल कटाई के बाद बुनियादी ढांचे की परियोजनाओं के लिए 3% ब्याज छूट के साथ ₹2 करोड़ तक का ऋण समर्थन।",
+    "description": "Agriculture Infrastructure Fund (AIF) is administered by Ministry of Agriculture & Farmers Welfare (Central - All India). Medium-to-long-term debt financing with 3% interest subvention and credit guarantee for post-harvest farm infrastructure projects.",
+    "description_hi": "कृषि अवसंरचना कोष (AIF) (Ministry of Agriculture & Farmers Welfare, All India) द्वारा संचालित योजना है। फसल कटाई के बाद बुनियादी ढांचे की परियोजनाओं के लिए 3% ब्याज छूट के साथ ₹2 करोड़ तक का ऋण समर्थन।",
     "department": "Ministry of Agriculture & Farmers Welfare",
     "government_level": "Central",
     "state_name": "All India",
     "category": "Agriculture",
     "benefit_type": "Interest Subvention Loan",
-    "target_beneficiaries": "Farmers, FPOs, PACS, Agri-Entrepreneurs",
-    "benefits": "3% annual interest subvention on term loans up to ₹2 crore for up to 7 years plus CGTMSE credit guarantee.",
-    "benefits_hi": "₹2 करोड़ तक के ऋण पर 7 वर्षों तक 3% ब्याज अनुदान और क्रेडिट गारंटी सहायता।",
-    "eligibility_summary": "Adult Indian farmers, FPOs, SHGs, or agri-entrepreneurs building cold storage, warehouses, or sorting units.",
-    "eligibility_summary_hi": "कोल्ड स्टोरेज, गोदाम या ग्रेडिंग यूनिट बनाने वाले वयस्क किसान, एफपीओ या कृषि-उद्यमी।",
+    "target_beneficiaries": "Farmers, FPOs, PACS, Agri-Entrepreneurs with Eligible Infrastructure Projects",
+    "benefits": "3% annual interest subvention on term loans up to ₹2 crore for up to 7 years plus CGTMSE credit guarantee for qualifying post-harvest infrastructure projects.",
+    "benefits_hi": "पात्र पोस्ट-हार्वेस्ट अवसंरचना परियोजना ऋण पर ₹2 करोड़ तक 7 वर्षों के लिए 3% ब्याज अनुदान और क्रेडिट गारंटी सहायता।",
+    "eligibility_summary": "Eligible entities (Farmers, FPOs, PACS, Cooperatives, Agri-Entrepreneurs) proposing a viable post-harvest management or community farming infrastructure project requiring term-loan financing.",
+    "eligibility_summary_hi": "पात्र संस्थाएं (किसान, एफपीओ, पीएसीएस, सहकारी समिति, कृषि-उद्यमी) जो व्यवहार्य पोस्ट-हार्वेस्ट अवसंरचना परियोजना स्थापित कर रही हों।",
     "exclusion_summary": [
       "Subject to official portal guidelines, Aadhaar e-KYC, and departmental verification."
     ],
@@ -212,19 +212,56 @@
             "missing_prompt_hi": "age की जानकारी दर्ज करें"
           },
           {
-            "field": "occupation",
+            "field": "has_agri_infra_project",
+            "operator": "eq",
+            "value": true,
+            "description": "Applicant plans to establish an eligible post-harvest / community farming agricultural infrastructure project",
+            "description_hi": "आवेदक एक पात्र कृषि अवसंरचना परियोजना स्थापित करने की योजना बना रहा है",
+            "missing_prompt": "Confirm whether you are planning to establish an agricultural infrastructure project",
+            "missing_prompt_hi": "पुष्टि करें कि क्या आप कृषि अवसंरचना परियोजना स्थापित करने की योजना बना रहे हैं"
+          },
+          {
+            "field": "agri_infra_entity_type",
             "operator": "in",
             "value": [
               "farmer",
-              "agriculture",
-              "cultivator",
-              "business",
-              "entrepreneur"
+              "fpo",
+              "pacs",
+              "cooperative",
+              "shg",
+              "agri_entrepreneur"
             ],
-            "description": "Farmer or agri-enterprise applicant",
-            "description_hi": "किसान या कृषि उद्यमी आवेदक",
-            "missing_prompt": "Provide occupation",
-            "missing_prompt_hi": "occupation की जानकारी दर्ज करें"
+            "description": "Applicant category is an eligible AIF entity (Individual Farmer, FPO, PACS, Cooperative, SHG, or Agri-Entrepreneur)",
+            "description_hi": "आवेदक श्रेणी पात्र AIF संस्था (व्यक्तिगत किसान, एफपीओ, सहकारी समिति आदि) है",
+            "missing_prompt": "Specify applying entity type (Individual Farmer, FPO, Cooperative, or Agri-Entrepreneur)",
+            "missing_prompt_hi": "आवेदक श्रेणी बताएं (व्यक्तिगत किसान, एफपीओ, सहकारी समिति या कृषि-उद्यमी)"
+          },
+          {
+            "field": "agri_infra_project_type",
+            "operator": "in",
+            "value": [
+              "warehouse",
+              "cold_storage",
+              "sorting_grading",
+              "silo",
+              "ripening_chamber",
+              "primary_processing",
+              "custom_hiring",
+              "other_eligible_infra"
+            ],
+            "description": "Proposed project falls under eligible post-harvest management or community farming infrastructure",
+            "description_hi": "प्रस्तावित परियोजना पात्र पोस्ट-हार्वेस्ट या सामुदायिक कृषि अवसंरचना श्रेणी में आती है",
+            "missing_prompt": "Specify the proposed agricultural infrastructure project type (e.g., warehouse, cold storage, processing unit)",
+            "missing_prompt_hi": "प्रस्तावित कृषि अवसंरचना परियोजना का प्रकार बताएं"
+          },
+          {
+            "field": "agri_infra_estimated_investment",
+            "operator": "gt",
+            "value": 0,
+            "description": "Project financing / estimated investment requirement is specified (interest subvention applies up to ₹2 crore)",
+            "description_hi": "परियोजना की अनुमानित निवेश/ऋण आवश्यकता दर्ज की गई है",
+            "missing_prompt": "Provide estimated project investment / loan financing requirement",
+            "missing_prompt_hi": "परियोजना का अनुमानित निवेश / ऋण आवश्यकता बताएं"
           }
         ]
       },
@@ -3747,8 +3784,8 @@
     "target_beneficiaries": "Rural Poor Youth (Ages 15-35)",
     "benefits": "Free training, free boarding/lodging (residential), uniforms, course material, and post-placement support.",
     "benefits_hi": "निःशुल्क प्रशिक्षण, भोजन-आवास, अध्ययन सामग्री एवं नौकरी के बाद सहायता।",
-    "eligibility_summary": "Rural youth aged 15-35 (up to 45 for women, SC/ST, PVTG, Divyang) from BPL/SECC/MGNREGA/SHG households.",
-    "eligibility_summary_hi": "गरीब ग्रामीण परिवारों के 15 से 35 वर्ष आयु के युवा।",
+    "eligibility_summary": "Rural youth aged 15-35 (up to 45 for women, SC/ST, PVTG, Divyang) from BPL/SECC/MGNREGA/SHG households seeking wage employment.",
+    "eligibility_summary_hi": "BPL/SECC/मनरेगा/SHG ग्रामीण परिवारों के 15 से 35 वर्ष आयु के रोजगार इच्छुक युवा।",
     "exclusion_summary": [
       "Subject to official portal guidelines, Aadhaar e-KYC, and departmental verification."
     ],
@@ -3786,6 +3823,15 @@
             "description_hi": "आयु 15 से 45 वर्ष (सामान्य 15-35) के बीच होनी चाहिए",
             "missing_prompt": "Provide age",
             "missing_prompt_hi": "age की जानकारी दर्ज करें"
+          },
+          {
+            "field": "is_bpl_or_secc",
+            "operator": "eq",
+            "value": true,
+            "description": "Household is covered under BPL / SECC 2011 / MGNREGA / SHG poor rural household criteria",
+            "description_hi": "परिवार BPL / SECC 2011 / मनरेगा / SHG पात्र गरीब ग्रामीण श्रेणी में आता है",
+            "missing_prompt": "Provide is bpl or secc",
+            "missing_prompt_hi": "is bpl or secc की जानकारी दर्ज करें"
           }
         ]
       },

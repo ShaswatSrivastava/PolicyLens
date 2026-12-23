@@ -106,7 +106,23 @@ class RAGService:
         k: int = 5,
         scheme_id: Optional[str] = None,
         min_score: float = 0.05,
+        exclude_application_instructions: bool = False,
     ) -> List[Dict[str, Any]]:
-        """Retrieve relevant scheme chunks from ChromaDB."""
-        results = self.vector_store.similarity_search(query=query, k=k, scheme_id=scheme_id)
-        return [item for item in results if item.get("score", 0.0) >= min_score]
+        """Retrieve relevant scheme chunks from ChromaDB, optionally excluding application-only passages."""
+        fetch_k = k * 2 if exclude_application_instructions else k
+        results = self.vector_store.similarity_search(query=query, k=fetch_k, scheme_id=scheme_id)
+        filtered = []
+        for item in results:
+            if item.get("score", 0.0) < min_score:
+                continue
+            if exclude_application_instructions:
+                meta = item.get("metadata") or {}
+                text_lower = (item.get("text") or "").lstrip().lower()
+                if meta.get("section_type") == "application_instructions" or (
+                    text_lower.startswith("application procedure:") and "eligibility" not in text_lower
+                ):
+                    continue
+            filtered.append(item)
+            if len(filtered) >= k:
+                break
+        return filtered

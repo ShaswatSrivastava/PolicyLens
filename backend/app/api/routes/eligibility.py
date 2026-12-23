@@ -92,6 +92,7 @@ def check_eligibility(
             "conditions_passed": engine_res.conditions_passed,
             "conditions_failed": engine_res.conditions_failed,
             "missing_information": engine_res.missing_information,
+            "missing_count": engine_res.missing_count,
             "exclusions_triggered": engine_res.exclusions_triggered,
             "explanation": localized_explanation,
             "recommended_action": engine_res.recommended_action,

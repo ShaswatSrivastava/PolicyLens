@@ -281,3 +281,49 @@ def test_svanidhi_and_nsp_exclusion_edge_cases():
     )
     assert res_nsp_ex.status == "NOT_ELIGIBLE"
     assert len(res_nsp_ex.exclusions_triggered) == 1
+    assert res_nsp_ex.missing_count == len(res_nsp_ex.missing_information)
+
+
+def test_missing_count_consistency_and_aif_pmkisan_safeguards():
+    # Missing-information count must ALWAYS equal len(missing_information) across all schemes
+    for scheme in RULES_BY_ID.values():
+        res = engine.evaluate_scheme(
+            scheme["id"],
+            scheme["name"],
+            scheme["name_hi"],
+            scheme["rule_definition"],
+            {"age": 28, "annual_income": 150000, "state": "Madhya Pradesh", "urban_or_rural": "rural"},
+        )
+        assert res.missing_count == len(res.missing_information), f"{scheme['id']} missing_count mismatch"
+
+    # AIF must NEVER be marked ELIGIBLE merely for age=28 + farmer occupation without project details
+    aif = RULES_BY_ID["AGRI_INFRA_FUND"]
+    res_aif = engine.evaluate_scheme(
+        aif["id"],
+        aif["name"],
+        aif["name_hi"],
+        aif["rule_definition"],
+        {"age": 28, "occupation": "farmer", "land_ownership": True, "annual_income": 150000},
+    )
+    assert res_aif.status == "POTENTIALLY_ELIGIBLE"
+    assert res_aif.missing_count >= 3
+
+    # PM-KISAN with land in father's name (father_or_family) must NOT mark ELIGIBLE
+    pm_kisan = RULES_BY_ID["PM_KISAN"]
+    res_father_land = engine.evaluate_scheme(
+        pm_kisan["id"],
+        pm_kisan["name"],
+        pm_kisan["name_hi"],
+        pm_kisan["rule_definition"],
+        {
+            "occupation": "farmer",
+            "land_ownership": True,
+            "land_in_own_name": "father_or_family",
+            "is_land_cultivable": True,
+            "land_cutoff_compliant": "inherited",
+            "family_exclusion_applies": False,
+            "pmkisan_ekyc_status": "both_completed",
+        },
+    )
+    assert res_father_land.status == "POTENTIALLY_ELIGIBLE"
+    assert any("own name" in m.lower() or "father" in m.lower() or "family" in m.lower() for m in res_father_land.missing_information)

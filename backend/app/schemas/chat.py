@@ -31,17 +31,29 @@ class FollowUpQuestion(BaseModel):
     options: List[FollowUpOption] = []
 
 
+class ConditionEvidence(BaseModel):
+    condition: str
+    document_name: str
+    page_number: int = 1
+    source_url: str = ""
+    quoted_passage: str = ""
+
+
 class ChatSchemeCard(BaseModel):
     id: str
     name: str
     name_hi: str
     category: str
+    intent_sector: Optional[str] = None
     benefits: str
     official_url: str
     eligibility_status: Optional[str] = None
     recommended_action: Optional[str] = None
     verification_portal: Optional[str] = None
+    missing_count: int = 0
+    missing_information: List[str] = []
     evidence: List[ChatCitation] = []
+    condition_evidence: List[ConditionEvidence] = []
 
 
 class ChatRequest(BaseModel):
@@ -68,6 +80,8 @@ class ChatResponse(BaseModel):
     scheme_cards: List[ChatSchemeCard] = []
     citations: List[ChatCitation] = []
     eligibility_results: List[Dict[str, Any]] = []
+    categorized_recommendations: Dict[str, List[Dict[str, Any]]] = {}
+    other_opportunities: List[Dict[str, Any]] = []
     followup_questions: List[FollowUpQuestion] = []
     live_gov_results: List[LiveGovResult] = []
     ai_mode: str  # "gemini_rag" | "deterministic_rag_fallback"

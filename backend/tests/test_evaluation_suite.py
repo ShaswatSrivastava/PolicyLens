@@ -158,3 +158,79 @@ def test_multiturn_followup_answers_resolve_pmkisan_cleanly(client):
     d2_elig = {r["scheme_id"]: r for r in d2["eligibility_results"]}
     assert d2_elig["PM_KISAN"]["status"] == "ELIGIBLE"
     assert d2_elig["PM_JAY"]["status"] == "NEEDS_VERIFICATION"
+
+
+def test_rahul_profile_fixes_aif_ddugky_pmkisan_pmayg_and_evidence(client):
+    """Regression suite covering Problems 1-5 and RAG evidence binding."""
+    resp = client.post(
+        "/api/chat",
+        json={
+            "message": (
+                "My name is Rahul, I am 28 years old from a farmer's family in rural Madhya Pradesh, "
+                "annual income ₹1.5 lakh, and we own 2 acres of land in my father's name. "
+                "I want financial assistance for agriculture, housing, healthcare and overall financial security."
+            )
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+
+    elig_by_id = {r["scheme_id"]: r for r in data["eligibility_results"]}
+    cards_by_id = {c["id"]: c for c in data["scheme_cards"]}
+
+    # Problem 1: AIF must NOT be ELIGIBLE when project/entity/investment are unknown
+    if "AGRI_INFRA_FUND" in elig_by_id:
+        assert elig_by_id["AGRI_INFRA_FUND"]["status"] in {"POTENTIALLY_ELIGIBLE", "NEEDS_VERIFICATION"}
+        assert elig_by_id["AGRI_INFRA_FUND"]["status"] != "ELIGIBLE"
+        assert any(q["scheme_id"] == "AGRI_INFRA_FUND" for q in data["followup_questions"])
+
+    # Problem 2: DDU-GKY must NOT appear in primary results or as ELIGIBLE when no skill/employment requested
+    assert "DDU_GKY" not in elig_by_id
+    assert "DDU_GKY" not in cards_by_id
+    assert data.get("other_opportunities", []) == []
+
+    # Problem 3: PM-KISAN missing_count == len(missing_information) & father_or_family distinguished
+    assert "PM_KISAN" in elig_by_id
+    pm_kisan_res = elig_by_id["PM_KISAN"]
+    assert pm_kisan_res["status"] == "POTENTIALLY_ELIGIBLE"
+    assert pm_kisan_res["missing_count"] == len(pm_kisan_res["missing_information"])
+    assert str(pm_kisan_res["missing_count"]) in data["reply"]
+
+    # Every evaluated result must satisfy missing_count == len(missing_information)
+    for item in data["eligibility_results"]:
+        assert item["missing_count"] == len(item["missing_information"])
+
+    # Problem 4: PMAY-G is included without rejecting on 2 acres, and asks housing/Awaas+ follow-ups
+    assert "PMAY_GRAMIN" in elig_by_id
+    assert elig_by_id["PMAY_GRAMIN"]["status"] != "NOT_ELIGIBLE"
+    assert any(q["scheme_id"] == "PMAY_GRAMIN" for q in data["followup_questions"])
+
+    # Problem 5: Intent categorization separates Agriculture, Housing, Healthcare
+    cats = data.get("categorized_recommendations", {})
+    assert "Agriculture" in cats
+    assert "Housing" in cats
+    assert "Healthcare" in cats
+    assert "DDU-GKY" not in data["reply"] or "Other relevant opportunities" not in data["reply"]
+
+    # RAG evidence requirement: condition_evidence exists cleanly without Application Procedure instructions
+    for card in data["scheme_cards"]:
+        for ce in card.get("condition_evidence", []):
+            assert ce["document_name"]
+            assert ce["quoted_passage"]
+            assert "application procedure:" not in ce["quoted_passage"].lower()
+            assert "[application_instructions]" not in ce["quoted_passage"].lower()
+
+    # Skill/employment follow-up prompt SHOULD surface DDU-GKY under other_opportunities (never primary cash)
+    skill_resp = client.post(
+        "/api/chat",
+        json={
+            "message": (
+                "I am 24 years old in rural Madhya Pradesh looking for skill training, job placement, and agricultural assistance."
+            )
+        },
+    )
+    assert skill_resp.status_code == 200
+    skill_data = skill_resp.json()
+    opp_ids = {o["scheme_id"] for o in skill_data.get("other_opportunities", [])}
+    assert "DDU_GKY" in opp_ids
+    assert "DDU_GKY" not in {c["id"] for c in skill_data["scheme_cards"]}

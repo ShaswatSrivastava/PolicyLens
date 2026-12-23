@@ -45,6 +45,7 @@ class GeminiService:
         scheme_summaries: List[Dict[str, Any]],
         eligibility_results: List[Dict[str, Any]],
         history: Optional[List[Dict[str, str]]] = None,
+        other_opportunities: Optional[List[Dict[str, Any]]] = None,
     ) -> Tuple[str, str]:
         """Generate a grounded answer using Gemini, or deterministic RAG fallback if unconfigured.
 
@@ -138,6 +139,7 @@ class GeminiService:
                 eligibility_results=eligibility_results,
                 scheme_summaries=scheme_summaries,
                 retrieved_docs=retrieved_docs,
+                other_opportunities=other_opportunities or [],
             ),
             "deterministic_rag_fallback",
         )
@@ -195,8 +197,9 @@ class GeminiService:
         eligibility_results: List[Dict[str, Any]],
         scheme_summaries: List[Dict[str, Any]],
         retrieved_docs: List[Dict[str, Any]],
+        other_opportunities: Optional[List[Dict[str, Any]]] = None,
     ) -> str:
-        """Build a transparent, grounded answer without hallucinating when Gemini API key is absent."""
+        """Build a transparent, sector-categorized, grounded answer when Gemini API key is absent."""
         from app.services.translation_service import get_chat_preamble, get_status_label
 
         if not eligibility_results and not scheme_summaries and not retrieved_docs:
@@ -213,27 +216,46 @@ class GeminiService:
 
         ranked_elig = [r for r in eligibility_results if r.get("status") != "NOT_ELIGIBLE"] or eligibility_results
 
+        # Group results by citizen intent sector cleanly
+        sector_order = ["Agriculture", "Housing", "Healthcare", "Education", "Financial Security"]
+        grouped: Dict[str, List[Dict[str, Any]]] = {}
+        for r in ranked_elig[:6]:
+            sec = r.get("intent_sector") or "Financial Security"
+            grouped.setdefault(sec, []).append(r)
+
         lines: List[str] = []
         if language == "hi":
-            lines.append("सत्यापित योजना डेटा और पात्रता नियम इंजन के आधार पर परिणाम:")
-            for res in ranked_elig[:5]:
-                passed = ", ".join((res.get("conditions_passed") or [])[:2])
-                missing = ", ".join((res.get("missing_information") or [])[:4])
-                ev_list = res.get("evidence") or []
-                action = res.get("recommended_action") or res.get("status")
-                block = (
-                    f"\n• **{res['scheme_name_hi']}** — स्थिति: `{res['status']}` ({action})\n"
-                    f"  {res['explanation']}\n"
-                )
-                if passed:
-                    block += f"  पूर्ण शर्तें: {passed}\n"
-                if missing:
-                    block += f"  आवश्यक जानकारी / सत्यापन: {missing}\n"
-                if ev_list:
-                    ev = ev_list[0]
-                    block += f"  प्रमाण स्रोत: [{ev.get('document_name', 'Official')}]({ev.get('source_url', res['official_url'])}) — \"{ev.get('snippet', '')[:120]}...\"\n"
-                block += f"  आधिकारिक लिंक: {res.get('verification_portal') or res['official_url']}"
-                lines.append(block)
+            lines.append("सत्यापित योजना डेटा और पात्रता नियम इंजन के आधार पर वर्गीकृत परिणाम:")
+            for sec in [*sector_order, *[k for k in grouped if k not in sector_order]]:
+                items = grouped.get(sec)
+                if not items:
+                    continue
+                lines.append(f"\n### {sec}")
+                for res in items:
+                    passed = "; ".join(res.get("conditions_passed") or [])
+                    missing_items = res.get("missing_information") or []
+                    missing_count = len(missing_items)
+                    ev_list = res.get("condition_evidence") or []
+                    action = res.get("recommended_action") or res.get("status")
+                    block = (
+                        f"• **{res['scheme_name_hi']}** — स्थिति: `{res['status']}` ({action})\n"
+                        f"  {res['explanation']}\n"
+                    )
+                    if passed:
+                        block += f"  पूर्ण शर्तें: {passed}\n"
+                    if missing_items:
+                        block += f"  आवश्यक जानकारी ({missing_count}):\n" + "\n".join(
+                            f"    - {m}" for m in missing_items
+                        ) + "\n"
+                    if ev_list:
+                        ev = ev_list[0]
+                        block += f"  प्रमाण: [{ev.get('document_name')} (p.{ev.get('page_number', 1)})]({ev.get('source_url')}) — \"{ev.get('quoted_passage')}\"\n"
+                    block += f"  आधिकारिक लिंक: {res.get('verification_portal') or res['official_url']}"
+                    lines.append(block)
+            if other_opportunities:
+                lines.append("\n### अन्य प्रासंगिक अवसर (कौशल एवं रोजगार)")
+                for opp in other_opportunities[:3]:
+                    lines.append(f"• **{opp['scheme_name_hi']}** (`{opp['status']}`) — {opp['official_url']}")
             if not ranked_elig and scheme_summaries:
                 for s in scheme_summaries[:4]:
                     lines.append(
@@ -248,26 +270,44 @@ class GeminiService:
             )
         else:
             lines.append(get_chat_preamble(language))
-            for res in ranked_elig[:5]:
-                localized_status = get_status_label(language, res["status"])
-                passed = "; ".join((res.get("conditions_passed") or [])[:2])
-                missing = "; ".join((res.get("missing_information") or [])[:4])
-                ev_list = res.get("evidence") or []
-                action = res.get("recommended_action") or ""
-                action_tag = f" • Action: {action}" if action else ""
-                block = (
-                    f"\n• **{res['scheme_name']}** — {localized_status} (`{res['status']}`{action_tag})\n"
-                    f"  {res['explanation']}\n"
-                )
-                if passed:
-                    block += f"  Matched criteria: {passed}\n"
-                if missing:
-                    block += f"  Missing / Verification needed: {missing}\n"
-                if ev_list:
-                    ev = ev_list[0]
-                    block += f"  Evidence: [{ev.get('document_name', 'Official Reference')}]({ev.get('source_url', res['official_url'])}) — \"{ev.get('snippet', '')[:120]}...\"\n"
-                block += f"  Official Portal: {res.get('verification_portal') or res['official_url']}"
-                lines.append(block)
+            for sec in [*sector_order, *[k for k in grouped if k not in sector_order]]:
+                items = grouped.get(sec)
+                if not items:
+                    continue
+                lines.append(f"\n### {sec}")
+                for res in items:
+                    localized_status = get_status_label(language, res["status"])
+                    passed = "; ".join(res.get("conditions_passed") or [])
+                    missing_items = res.get("missing_information") or []
+                    missing_count = len(missing_items)
+                    ev_list = res.get("condition_evidence") or []
+                    action = res.get("recommended_action") or ""
+                    action_tag = f" • Action: {action}" if action else ""
+                    block = (
+                        f"• **{res['scheme_name']}** — {localized_status} (`{res['status']}`{action_tag})\n"
+                        f"  {res['explanation']}\n"
+                    )
+                    if passed:
+                        block += f"  Matched criteria: {passed}\n"
+                    if missing_items:
+                        block += f"  Missing / Verification conditions ({missing_count}):\n" + "\n".join(
+                            f"    - {m}" for m in missing_items
+                        ) + "\n"
+                    if ev_list:
+                        ev = ev_list[0]
+                        block += (
+                            f"  Evidence: [{ev.get('document_name', 'Official Reference')} "
+                            f"(p.{ev.get('page_number', 1)})]({ev.get('source_url', res['official_url'])}) — "
+                            f"\"{ev.get('quoted_passage', '')}\"\n"
+                        )
+                    block += f"  Official Portal: {res.get('verification_portal') or res['official_url']}"
+                    lines.append(block)
+            if other_opportunities:
+                lines.append("\n### Other relevant opportunities (Employment & Skill Development)")
+                for opp in other_opportunities[:3]:
+                    lines.append(
+                        f"• **{opp['scheme_name']}** (`{opp['status']}`) — {opp['explanation']} Official Portal: {opp['official_url']}"
+                    )
             if not ranked_elig and scheme_summaries:
                 for s in scheme_summaries[:4]:
                     lines.append(

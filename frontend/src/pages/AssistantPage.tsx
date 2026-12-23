@@ -32,6 +32,7 @@ interface MessageItem {
   role: "user" | "assistant";
   content: string;
   scheme_cards?: ChatSchemeCard[];
+  other_opportunities?: Array<Record<string, unknown>>;
   citations?: ChatCitation[];
   followup_questions?: FollowUpQuestion[];
   live_gov_results?: LiveGovResult[];
@@ -168,6 +169,7 @@ export function AssistantPage() {
                   ...m,
                   content: fallback.reply,
                   scheme_cards: fallback.scheme_cards,
+                  other_opportunities: fallback.other_opportunities || [],
                   citations: fallback.citations,
                   followup_questions: fallback.followup_questions || [],
                   live_gov_results: fallback.live_gov_results || [],
@@ -214,6 +216,7 @@ export function AssistantPage() {
                         ...m,
                         content: payload.reply,
                         scheme_cards: payload.scheme_cards,
+                        other_opportunities: payload.other_opportunities || [],
                         citations: payload.citations,
                         followup_questions: payload.followup_questions || [],
                         live_gov_results: payload.live_gov_results || [],
@@ -412,11 +415,34 @@ export function AssistantPage() {
                               )}
                             </div>
                             <p className="text-slate-600 line-clamp-2">{card.benefits}</p>
-                            {card.evidence && card.evidence.length > 0 && (
-                              <div className="rounded-lg bg-[#FAF8F5] border border-[#E5DFD5] p-2 text-[11px] text-[#4A5568]">
-                                <span className="font-semibold text-[#1E242B]">Evidence: </span>
-                                <span className="line-clamp-2">{card.evidence[0].snippet}</span>
+                            {typeof card.missing_count === "number" && card.missing_count > 0 && (
+                              <div className="text-[11px] text-amber-700 font-medium">
+                                {card.missing_count}{" "}
+                                {t("missing condition(s) to confirm", "अतिरिक्त शर्तें जाँचनी बाकी")}
                               </div>
+                            )}
+                            {card.condition_evidence && card.condition_evidence.length > 0 ? (
+                              <div className="rounded-lg bg-[#FAF8F5] border border-[#E5DFD5] p-2 text-[11px] text-[#4A5568] space-y-1">
+                                <div className="font-semibold text-[#1E242B]">
+                                  {t("Eligibility Evidence:", "पात्रता प्रमाण:")}
+                                </div>
+                                {card.condition_evidence.slice(0, 2).map((ce, idx) => (
+                                  <div key={`${card.id}-ce-${idx}`} className="line-clamp-2">
+                                    <span className="font-medium text-[#1E242B]">
+                                      {ce.document_name} (p.{ce.page_number ?? 1}):
+                                    </span>{" "}
+                                    "{ce.quoted_passage}"
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              card.evidence &&
+                              card.evidence.length > 0 && (
+                                <div className="rounded-lg bg-[#FAF8F5] border border-[#E5DFD5] p-2 text-[11px] text-[#4A5568]">
+                                  <span className="font-semibold text-[#1E242B]">Evidence: </span>
+                                  <span className="line-clamp-2">{card.evidence[0].snippet}</span>
+                                </div>
+                              )
                             )}
                             <div className="flex items-center justify-between pt-1">
                               <Link
@@ -438,6 +464,43 @@ export function AssistantPage() {
                             </div>
                           </div>
                         ))}
+                      </div>
+                    )}
+
+                    {msg.other_opportunities && msg.other_opportunities.length > 0 && (
+                      <div className="rounded-2xl border border-[#E5DFD5] bg-white p-3.5 text-xs space-y-2">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[#4A5568]">
+                          {t(
+                            "Other Relevant Opportunities (Employment & Skill Development)",
+                            "अन्य प्रासंगिक अवसर (रोज़गार एवं कौशल विकास)"
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {msg.other_opportunities.map((opp) => {
+                            const oppId = String(opp.scheme_id || "");
+                            const oppName = String(opp.scheme_name || oppId);
+                            const oppStatus = String(opp.status || "POTENTIALLY_ELIGIBLE");
+                            return (
+                              <div
+                                key={oppId}
+                                className="rounded-xl border border-[#E5DFD5] bg-[#FAF8F5] p-2.5 flex items-center justify-between gap-2"
+                              >
+                                <div>
+                                  <div className="font-semibold text-[#1E242B]">{oppName}</div>
+                                  <div className="text-[11px] text-[#4A5568]">
+                                    {t("Non-cash training & placement support", "कौशल प्रशिक्षण एवं रोज़गार सहायता")}
+                                  </div>
+                                </div>
+                                <Link
+                                  to={`/schemes/${oppId}`}
+                                  className="shrink-0 text-[#E86F1F] hover:underline font-medium"
+                                >
+                                  {oppStatus.replace(/_/g, " ")}
+                                </Link>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
 

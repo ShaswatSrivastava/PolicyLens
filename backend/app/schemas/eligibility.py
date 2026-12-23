@@ -49,6 +49,11 @@ class EligibilityProfileInput(BaseModel):
     awaas_plus_listed: Optional[bool] = None
     has_housing_deprivation: Optional[bool] = None
     girl_child_savings_intent: Optional[bool] = None
+    has_agri_infra_project: Optional[bool] = None
+    agri_infra_project_type: Optional[str] = None
+    agri_infra_estimated_investment: Optional[float] = Field(default=None, ge=0)
+    agri_infra_entity_type: Optional[str] = None
+    wants_skill_or_employment: Optional[bool] = None
     extra_attributes: Dict[str, Any] = Field(default_factory=dict)
 
     def to_flat_dict(self) -> Dict[str, Any]:
@@ -79,6 +84,7 @@ class SchemeEligibilityResult(BaseModel):
     conditions_passed: List[str]
     conditions_failed: List[str]
     missing_information: List[str]
+    missing_count: int = 0
     exclusions_triggered: List[str] = []
     explanation: str
     ai_explanation: Optional[str] = None

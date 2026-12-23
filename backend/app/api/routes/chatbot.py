@@ -78,6 +78,8 @@ def _run_chat_turn(
     citations = [ChatCitation(**c) for c in (final_state.get("citations") or [])]
     scheme_cards = [ChatSchemeCard(**c) for c in (final_state.get("scheme_cards") or [])]
     elig_results = final_state.get("eligibility_results") or []
+    categorized = final_state.get("categorized_recommendations") or {}
+    other_opps = final_state.get("other_opportunities") or []
     followup_questions = [FollowUpQuestion(**q) for q in (final_state.get("followup_questions") or [])]
     live_gov_results = [LiveGovResult(**g) for g in (final_state.get("live_gov_results") or [])]
     merged_profile = final_state.get("merged_profile") or user_profile
@@ -109,6 +111,8 @@ def _run_chat_turn(
                 "citations": [c.model_dump() for c in citations],
                 "scheme_cards": [c.model_dump() for c in scheme_cards],
                 "eligibility_results": elig_results,
+                "categorized_recommendations": categorized,
+                "other_opportunities": other_opps,
                 "followup_questions": [q.model_dump() for q in followup_questions],
                 "live_gov_results": [g.model_dump() for g in live_gov_results],
             },
@@ -125,6 +129,8 @@ def _run_chat_turn(
         scheme_cards=scheme_cards,
         citations=citations,
         eligibility_results=elig_results,
+        categorized_recommendations=categorized,
+        other_opportunities=other_opps,
         followup_questions=followup_questions,
         live_gov_results=live_gov_results,
         ai_mode=ai_mode,

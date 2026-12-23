@@ -188,17 +188,29 @@ export interface FollowUpQuestion {
   options: FollowUpOption[];
 }
 
+export interface ConditionEvidence {
+  condition: string;
+  document_name: string;
+  page_number?: number | null;
+  quoted_passage: string;
+  source_url: string;
+}
+
 export interface ChatSchemeCard {
   id: string;
   name: string;
   name_hi: string;
   category: string;
+  intent_sector?: string | null;
   benefits: string;
   official_url: string;
   eligibility_status?: string | null;
   recommended_action?: string | null;
   verification_portal?: string | null;
+  missing_count?: number;
+  missing_information?: string[];
   evidence?: ChatCitation[];
+  condition_evidence?: ConditionEvidence[];
 }
 
 export interface LiveGovResult {
@@ -249,6 +261,8 @@ export interface ChatResponse {
   scheme_cards: ChatSchemeCard[];
   citations: ChatCitation[];
   eligibility_results: Array<Record<string, unknown>>;
+  other_opportunities?: Array<Record<string, unknown>>;
+  categorized_recommendations?: Record<string, Array<Record<string, unknown>>>;
   followup_questions?: FollowUpQuestion[];
   live_gov_results?: LiveGovResult[];
   ai_mode: string;

@@ -56,6 +56,7 @@ class EngineResult:
     conditions_passed: List[str] = field(default_factory=list)
     conditions_failed: List[str] = field(default_factory=list)
     missing_information: List[str] = field(default_factory=list)
+    missing_count: int = 0
     exclusions_triggered: List[str] = field(default_factory=list)
     recommended_action: str = "Verify"
     verification_reason: Optional[str] = None
@@ -111,6 +112,21 @@ class EligibilityEngine:
         actual = profile.get(field_name)
         if _is_missing(actual):
             return EvalOutcome.UNKNOWN, missing_prompt
+
+        clarification_values = rule.get("clarification_values") or []
+        if clarification_values:
+            norm_clar = [_normalize_value(v) for v in clarification_values]
+            if _normalize_value(actual) in norm_clar:
+                clar_prompt = (
+                    (
+                        rule.get("clarification_prompt_hi")
+                        or rule.get("clarification_prompt")
+                        if language == "hi"
+                        else rule.get("clarification_prompt")
+                    )
+                    or missing_prompt
+                )
+                return EvalOutcome.UNKNOWN, clar_prompt
 
         try:
             if op in ("gt", "lt", "gte", "lte", "between") and isinstance(actual, bool):
@@ -434,6 +450,7 @@ class EligibilityEngine:
         from app.services.translation_service import get_disclaimer, normalize_lang
 
         norm_lang = normalize_lang(language)
+        missing_count = len(missing)
         explanation = self._build_explanation(
             scheme_name=scheme_name_hi if norm_lang == "hi" else scheme_name,
             status=status,
@@ -454,6 +471,7 @@ class EligibilityEngine:
             conditions_passed=passed,
             conditions_failed=failed,
             missing_information=missing,
+            missing_count=missing_count,
             exclusions_triggered=exclusions_triggered,
             recommended_action=recommended_action,
             verification_reason=verification_reason,

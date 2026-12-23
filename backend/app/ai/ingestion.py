@@ -83,6 +83,17 @@ def ingest_pages_into_vector_store(
     for page_num, page_text in pages:
         chunks = splitter.split_text(page_text)
         for chunk in chunks:
+            lower_chunk = chunk.lower()
+            if "[application_instructions]" in lower_chunk or (
+                lower_chunk.lstrip().startswith("application procedure:")
+                and "[eligibility_criteria]" not in lower_chunk
+            ):
+                section_type = "application_instructions"
+            elif "[eligibility_criteria]" in lower_chunk or "eligibility summary" in lower_chunk or "exclusion criteria" in lower_chunk:
+                section_type = "eligibility_criteria"
+            else:
+                section_type = "overview"
+
             chunk_ids.append(f"{content_hash[:16]}_p{page_num}_c{chunk_index}")
             chunk_texts.append(chunk)
             chunk_metas.append(
@@ -92,6 +103,7 @@ def ingest_pages_into_vector_store(
                     "document_name": document_name,
                     "source_url": source_url,
                     "page_number": page_num,
+                    "section_type": section_type,
                     "last_verified_at": now_iso,
                     "language": language,
                     "content_hash": content_hash,

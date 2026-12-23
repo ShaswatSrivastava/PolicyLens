@@ -97,10 +97,13 @@ SCHEMES_SEED: List[Dict[str, Any]] = [
                         "field": "land_in_own_name",
                         "operator": "in",
                         "value": ["yes", "joint", True],
-                        "description": "Agricultural land is recorded in applicant's name or eligible family records",
-                        "description_hi": "कृषि भूमि आवेदक के नाम या पात्र परिवार के रिकॉर्ड में दर्ज है",
-                        "missing_prompt": "Confirm if agricultural land is registered in your name or joint family records",
-                        "missing_prompt_hi": "पुष्टि करें कि कृषि भूमि आपके नाम या संयुक्त परिवार के नाम दर्ज है या नहीं",
+                        "clarification_values": ["father_or_family"],
+                        "description": "Agricultural land is recorded in the applicant's own name or eligible joint family records (if registered only in a parent/father's name, the father/registered landholder family unit applies rather than an adult child separately)",
+                        "description_hi": "कृषि भूमि आवेदक के अपने नाम या संयुक्त परिवार के रिकॉर्ड में दर्ज है (यदि भूमि केवल पिता/माता के नाम है, तो वयस्क संतान अलग से पंजीकृत लाभार्थी नहीं मानी जाती)",
+                        "missing_prompt": "Confirm whether agricultural land is registered in your own name (vs. father's or another family member's name)",
+                        "missing_prompt_hi": "पुष्टि करें कि कृषि भूमि आपके अपने नाम दर्ज है या पिता/परिवार के किसी अन्य सदस्य के नाम",
+                        "clarification_prompt": "Land is currently reported in father's/family member's name — clarify whether your name is in joint RoR/mutation records or whether your father should apply as the registered landholder",
+                        "clarification_prompt_hi": "भूमि पिता/परिवार के किसी सदस्य के नाम बताई गई है — स्पष्ट करें कि क्या आपका नाम संयुक्त खतौनी में है या पिता पंजीकृत भू-धारक के रूप में आवेदन करेंगे",
                     },
                     {
                         "field": "land_cutoff_compliant",
@@ -845,7 +848,7 @@ def seed_database(db: Session) -> None:
                         condition_note=condition_note,
                     )
                 )
-        elif existing.id in ("PM_KISAN", "PM_JAY", "PMAY_GRAMIN") and existing.eligibility_rule:
+        elif existing.id in ("PM_KISAN", "PM_JAY", "PMAY_GRAMIN", "AGRI_INFRA_FUND", "DDU_GKY") and existing.eligibility_rule:
             existing.eligibility_rule.rule_definition = item["rule_definition"]
             existing.eligibility_rule.rule_source = item["rule_source"]
             existing.eligibility_rule.verification_status = item["verification_status"]
@@ -927,6 +930,13 @@ def export_knowledge_base_files(target_dir: Path) -> List[Dict[str, str]]:
             "Eligibility Summary (Hindi):",
             item["eligibility_summary_hi"],
             "",
+            "[ELIGIBILITY_CRITERIA]",
+            *[
+                f"- {c.get('description')}"
+                for c in (item.get("rule_definition", {}).get("inclusion", {}).get("conditions") or [])
+                if isinstance(c, dict) and c.get("description")
+            ],
+            "",
             "Exclusion Criteria:",
             *[f"- {ex}" for ex in item["exclusion_summary"]],
             "",
@@ -937,6 +947,7 @@ def export_knowledge_base_files(target_dir: Path) -> List[Dict[str, str]]:
                 for d in item["documents"]
             ],
             "",
+            "[APPLICATION_INSTRUCTIONS]",
             "Application Procedure:",
             *[f"{idx + 1}. {step}" for idx, step in enumerate(item["application_process"])],
             "",
