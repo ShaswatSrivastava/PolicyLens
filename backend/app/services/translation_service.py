@@ -152,8 +152,10 @@ class TranslationService:
                 f"Translate this Indian government scheme eligibility text cleanly into {lang_name} ({code}) "
                 f"without changing any numbers, status, or URLs:\n\n{text}"
             )
-            content = resp.content if isinstance(resp.content, str) else str(resp.content)
-            return content.strip() or text
+            from app.services.gemini_service import GeminiService
+
+            content = GeminiService._extract_text_content(resp.content)
+            return content or text
         except Exception as exc:
             logger.warning("Gemini text translation failed (%s): %s", code, exc)
             return text

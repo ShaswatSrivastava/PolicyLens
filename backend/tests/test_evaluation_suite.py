@@ -288,3 +288,12 @@ def test_hyphenated_age_pmkusum_rules_deduped_evidence_and_gemini_fallback_error
     candidates = GeminiService()._candidate_models()
     assert "gemini-3.5-flash-lite" in candidates
     assert "gemini-1.5-flash" not in candidates
+
+    # 5. Gemini 3 multi-block list responses must unwrap to clean Markdown without 'signature' JSON
+    raw_blocks = [
+        {"type": "thinking", "thinking": "Internal reasoning"},
+        {"type": "text", "text": "Hello! Here is your grounded scheme summary.", "extras": {"signature": "abc123"}},
+    ]
+    extracted = GeminiService._extract_text_content(raw_blocks)
+    assert extracted == "Hello! Here is your grounded scheme summary."
+    assert "signature" not in extracted

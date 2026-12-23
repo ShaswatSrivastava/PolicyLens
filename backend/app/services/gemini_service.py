@@ -28,6 +28,26 @@ class GeminiService:
         msg = re.sub(r"AIza[0-9A-Za-z_-]+", "[REDACTED]", str(exc))
         return " ".join(msg.split())[:180]
 
+    @staticmethod
+    def _extract_text_content(raw_content: Any) -> str:
+        """Extract clean plain text from string or LangChain/Gemini multi-block content lists."""
+        if isinstance(raw_content, str):
+            return raw_content.strip()
+        if isinstance(raw_content, list):
+            parts: List[str] = []
+            for block in raw_content:
+                if isinstance(block, str):
+                    if block.strip():
+                        parts.append(block.strip())
+                elif isinstance(block, dict):
+                    if (block.get("type") or "").lower() == "thinking":
+                        continue
+                    text_val = block.get("text")
+                    if isinstance(text_val, str) and text_val.strip():
+                        parts.append(text_val.strip())
+            return "\n\n".join(parts).strip()
+        return str(raw_content or "").strip()
+
     def _candidate_models(self) -> List[str]:
         candidates = [
             (self.settings.GEMINI_MODEL or "").strip(),
@@ -54,7 +74,7 @@ class GeminiService:
                 model=chosen,
                 google_api_key=self.settings.normalized_gemini_key,
                 temperature=0.2,
-                max_output_tokens=1024,
+                max_output_tokens=2048,
             )
         except Exception as exc:
             self.last_error = self._sanitize_error(exc)
@@ -159,11 +179,11 @@ class GeminiService:
                     response = llm.invoke(
                         [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
                     )
-                    content = response.content if isinstance(response.content, str) else str(response.content)
-                    if content.strip():
+                    content = self._extract_text_content(response.content)
+                    if content:
                         self.active_model = candidate_model
                         self.last_error = None
-                        return content.strip(), "gemini_rag"
+                        return content, "gemini_rag"
                 except Exception as exc:
                     err_text = self._sanitize_error(exc)
                     errors.append(f"{candidate_model}: {err_text}")
@@ -180,7 +200,7 @@ class GeminiService:
                         resp = client.models.generate_content(
                             model=candidate_model,
                             contents=f"{system_prompt}\n\n{user_prompt}",
-                            config=types.GenerateContentConfig(temperature=0.2, max_output_tokens=1024),
+                            config=types.GenerateContentConfig(temperature=0.2, max_output_tokens=2048),
                         )
                         text = (getattr(resp, "text", None) or "").strip()
                         if text:
@@ -252,8 +272,7 @@ class GeminiService:
                 f"Official Portal: {result_dict['official_url']}"
             )
             resp = llm.invoke([SystemMessage(content=system_prompt), HumanMessage(content=prompt)])
-            text = resp.content if isinstance(resp.content, str) else str(resp.content)
-            return text.strip() or None
+            return self._extract_text_content(resp.content) or None
         except Exception as exc:
             logger.warning("Gemini eligibility explanation failed: %s", exc)
             return None
