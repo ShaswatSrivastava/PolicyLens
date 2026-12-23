@@ -89,4 +89,5 @@ def health_check():
         "app": settings.APP_NAME,
         "database_dialect": engine.dialect.name,
         "gemini_configured": settings.gemini_configured,
+        "gemini_model": settings.GEMINI_MODEL,
     }

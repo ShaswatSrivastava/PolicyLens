@@ -98,8 +98,8 @@
     "target_beneficiaries": "Individual Farmers, Farmer Groups, FPOs",
     "benefits": "30%-50% Central Financial Assistance plus State subsidy on standalone solar water pumps and grid-connected solar systems.",
     "benefits_hi": "सोलर कृषि पंप की स्थापना पर 30%-50% केंद्रीय एवं अतिरिक्त राज्य सब्सिडी।",
-    "eligibility_summary": "Individual farmers or cooperatives with cultivable agricultural land.",
-    "eligibility_summary_hi": "कृषि योग्य भूमि वाले व्यक्तिगत किसान या सहकारी समितियां।",
+    "eligibility_summary": "Individual farmers, FPOs, or cooperatives proposing standalone solar pump (Component B), grid-pump solarization (Component C), or barren-land solar plant (Component A) under an active State Nodal Agency / DISCOM cycle.",
+    "eligibility_summary_hi": "सक्रिय राज्य नोडल एजेंसी / DISCOM चक्र के अंतर्गत सोलर पंप (कंपोनेंट B/C) या सोलर प्लांट (कंपोनेंट A) के लिए आवेदन करने वाले पात्र किसान, FPO या सहकारी समिति।",
     "exclusion_summary": [
       "Subject to official portal guidelines, Aadhaar e-KYC, and departmental verification."
     ],
@@ -123,10 +123,12 @@
             "value": [
               "farmer",
               "agriculture",
-              "cultivator"
+              "cultivator",
+              "fpo",
+              "cooperative"
             ],
-            "description": "Primary occupation is farming",
-            "description_hi": "मुख्य व्यवसाय कृषि है",
+            "description": "Applicant is a farmer, farmer group, FPO, or cooperative",
+            "description_hi": "आवेदक किसान, किसान समूह, FPO या सहकारी समिति होना चाहिए",
             "missing_prompt": "Provide occupation",
             "missing_prompt_hi": "occupation की जानकारी दर्ज करें"
           },
@@ -134,10 +136,41 @@
             "field": "land_ownership",
             "operator": "eq",
             "value": true,
-            "description": "Applicant owns or holds agricultural land",
-            "description_hi": "आवेदक के पास कृषि भूमि है",
+            "description": "Applicant owns or holds eligible agricultural/barren land",
+            "description_hi": "आवेदक के पास पात्र कृषि या बंजर भूमि है",
             "missing_prompt": "Provide land ownership",
             "missing_prompt_hi": "land ownership की जानकारी दर्ज करें"
+          },
+          {
+            "field": "pmkusum_component_interest",
+            "operator": "in",
+            "value": [
+              "component_a_solar_plant",
+              "component_b_standalone_pump",
+              "component_c_grid_pump_solarization"
+            ],
+            "description": "Applicant selects a specific MNRE PM-KUSUM component (Component A plant, B off-grid pump, or C grid pump solarization)",
+            "description_hi": "आवेदक ने PM-KUSUM के विशिष्ट घटक (कंपोनेंट A, B या C) का चयन किया हो",
+            "missing_prompt": "Confirm which PM-KUSUM component you are applying for (Standalone Solar Pump Component B, Grid-Pump Solarization Component C, or Solar Power Plant Component A)",
+            "missing_prompt_hi": "पुष्टि करें कि आप PM-KUSUM के किस घटक (कंपोनेंट A, B या C) के लिए आवेदन कर रहे हैं"
+          },
+          {
+            "field": "has_irrigation_or_pump_need",
+            "operator": "eq",
+            "value": true,
+            "description": "Confirmed agricultural water-pump installation, existing electric-pump solarization, or barren-land feeder requirement",
+            "description_hi": "सिंचाई सोलर पंप स्थापना, मौजूदा पंप सौरीकरण या बंजर भूमि सौर परियोजना की आवश्यकता की पुष्टि हो",
+            "missing_prompt": "Confirm whether you need a standalone solar agricultural pump (or have an existing electric pump to solarize)",
+            "missing_prompt_hi": "पुष्टि करें कि क्या आपको सिंचाई हेतु नया सोलर पंप चाहिए या मौजूदा बिजली पंप का सौरीकरण करना है"
+          },
+          {
+            "field": "pmkusum_state_window_verified",
+            "operator": "eq",
+            "value": true,
+            "description": "State Implementing Agency (SNA / DISCOM) tender cycle, feeder allocation, and pump capacity rules verified in your state",
+            "description_hi": "आपके राज्य में राज्य नोडल एजेंसी (SNA / DISCOM) की सक्रिय आवेदन विंडो व पंप क्षमता नियम सत्यापित हों",
+            "missing_prompt": "Verify whether your State Implementing Agency (SNA / DISCOM) currently has an open PM-KUSUM application window in your district",
+            "missing_prompt_hi": "जाँचें कि आपके राज्य की नोडल एजेंसी (SNA / DISCOM) में वर्तमान में PM-KUSUM आवेदन विंडो खुली है या नहीं"
           }
         ]
       },

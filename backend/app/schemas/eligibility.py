@@ -54,6 +54,9 @@ class EligibilityProfileInput(BaseModel):
     agri_infra_estimated_investment: Optional[float] = Field(default=None, ge=0)
     agri_infra_entity_type: Optional[str] = None
     wants_skill_or_employment: Optional[bool] = None
+    pmkusum_component_interest: Optional[str] = None
+    has_irrigation_or_pump_need: Optional[bool] = None
+    pmkusum_state_window_verified: Optional[bool] = None
     extra_attributes: Dict[str, Any] = Field(default_factory=dict)
 
     def to_flat_dict(self) -> Dict[str, Any]:

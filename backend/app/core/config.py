@@ -65,9 +65,14 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
     @property
+    def normalized_gemini_key(self) -> str:
+        """Return sanitized Gemini API key with accidental wrapping quotes/spaces removed."""
+        return (self.GEMINI_API_KEY or "").strip().strip('"').strip("'")
+
+    @property
     def gemini_configured(self) -> bool:
         """Return True if a real Gemini API key appears to be configured."""
-        key = (self.GEMINI_API_KEY or "").strip()
+        key = self.normalized_gemini_key
         return bool(key) and key != "your-google-gemini-api-key-here"
 
 

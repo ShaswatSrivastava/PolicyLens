@@ -1,6 +1,7 @@
 """Google Gemini LLM integration via LangChain with graceful deterministic fallback."""
 
 import logging
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -15,25 +16,48 @@ logger = logging.getLogger(__name__)
 
 
 class GeminiService:
-    """Handles Gemini LLM calls via LangChain `ChatGoogleGenerativeAI`."""
+    """Handles Gemini LLM calls via LangChain `ChatGoogleGenerativeAI` with model fallback."""
 
     def __init__(self):
         self.settings = get_settings()
+        self.last_error: Optional[str] = None
+        self.active_model: Optional[str] = None
 
-    def _get_llm(self):
+    @staticmethod
+    def _sanitize_error(exc: Exception) -> str:
+        msg = re.sub(r"AIza[0-9A-Za-z_-]+", "[REDACTED]", str(exc))
+        return " ".join(msg.split())[:180]
+
+    def _candidate_models(self) -> List[str]:
+        candidates = [
+            (self.settings.GEMINI_MODEL or "").strip(),
+            "gemini-2.5-flash",
+            "gemini-2.0-flash",
+            "gemini-2.0-flash-lite",
+            "gemini-1.5-flash",
+        ]
+        seen = []
+        for m in candidates:
+            if m and m not in seen:
+                seen.append(m)
+        return seen
+
+    def _get_llm(self, model_name: Optional[str] = None):
         if not self.settings.gemini_configured:
             return None
         try:
             from langchain_google_genai import ChatGoogleGenerativeAI
 
+            chosen = model_name or self.settings.GEMINI_MODEL
             return ChatGoogleGenerativeAI(
-                model=self.settings.GEMINI_MODEL,
-                google_api_key=self.settings.GEMINI_API_KEY,
+                model=chosen,
+                google_api_key=self.settings.normalized_gemini_key,
                 temperature=0.2,
                 max_output_tokens=1024,
             )
         except Exception as exc:
-            logger.warning("Failed to initialize ChatGoogleGenerativeAI: %s", exc)
+            self.last_error = self._sanitize_error(exc)
+            logger.warning("Failed to initialize ChatGoogleGenerativeAI (%s): %s", model_name, self.last_error)
             return None
 
     def generate_grounded_answer(
@@ -69,7 +93,8 @@ class GeminiService:
             "ur": "Urdu",
         }
         lang_name = lang_names.get(language, "English")
-        llm = self._get_llm()
+        self.last_error = None
+        self.active_model = None
 
         context_blocks: List[str] = []
         if eligibility_results:
@@ -106,33 +131,40 @@ class GeminiService:
         if not context_blocks:
             context_blocks.append("No matching verified scheme documents were found for this query.")
 
-        if llm is not None:
-            try:
-                system_prompt = SYSTEM_PROMPT_RAG_ASSISTANT.format(
-                    language_name=lang_name, language_code=language
+        if self.settings.gemini_configured:
+            system_prompt = SYSTEM_PROMPT_RAG_ASSISTANT.format(
+                language_name=lang_name, language_code=language
+            )
+            history_text = ""
+            if history:
+                recent = history[-4:]
+                history_text = "Recent conversation:\n" + "\n".join(
+                    f"{m['role'].upper()}: {m['message']}" for m in recent
                 )
-                history_text = ""
-                if history:
-                    recent = history[-4:]
-                    history_text = "Recent conversation:\n" + "\n".join(
-                        f"{m['role'].upper()}: {m['message']}" for m in recent
+            user_prompt = (
+                f"{history_text}\n\n"
+                f"Detected Intent: {intent}\n"
+                f"Citizen Query: {query}\n\n"
+                + "\n\n".join(context_blocks)
+            )
+            for candidate_model in self._candidate_models():
+                llm = self._get_llm(candidate_model)
+                if llm is None:
+                    continue
+                try:
+                    response = llm.invoke(
+                        [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
                     )
-                user_prompt = (
-                    f"{history_text}\n\n"
-                    f"Detected Intent: {intent}\n"
-                    f"Citizen Query: {query}\n\n"
-                    + "\n\n".join(context_blocks)
-                )
-                response = llm.invoke(
-                    [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
-                )
-                content = response.content if isinstance(response.content, str) else str(response.content)
-                if content.strip():
-                    return content.strip(), "gemini_rag"
-            except Exception as exc:
-                logger.warning("Gemini invocation failed, falling back to grounded summary: %s", exc)
+                    content = response.content if isinstance(response.content, str) else str(response.content)
+                    if content.strip():
+                        self.active_model = candidate_model
+                        self.last_error = None
+                        return content.strip(), "gemini_rag"
+                except Exception as exc:
+                    self.last_error = self._sanitize_error(exc)
+                    logger.warning("Gemini invocation failed (%s): %s", candidate_model, self.last_error)
 
-        # Deterministic RAG fallback when GEMINI_API_KEY is missing or unavailable
+        # Deterministic RAG fallback when GEMINI_API_KEY is missing or all Gemini calls fail
         return (
             self._build_deterministic_fallback_reply(
                 language=language,
@@ -140,6 +172,8 @@ class GeminiService:
                 scheme_summaries=scheme_summaries,
                 retrieved_docs=retrieved_docs,
                 other_opportunities=other_opportunities or [],
+                gemini_configured=self.settings.gemini_configured,
+                gemini_error=self.last_error,
             ),
             "deterministic_rag_fallback",
         )
@@ -198,8 +232,10 @@ class GeminiService:
         scheme_summaries: List[Dict[str, Any]],
         retrieved_docs: List[Dict[str, Any]],
         other_opportunities: Optional[List[Dict[str, Any]]] = None,
+        gemini_configured: bool = False,
+        gemini_error: Optional[str] = None,
     ) -> str:
-        """Build a transparent, sector-categorized, grounded answer when Gemini API key is absent."""
+        """Build a transparent, sector-categorized, grounded answer when Gemini LLM is inactive/unavailable."""
         from app.services.translation_service import get_chat_preamble, get_status_label
 
         if not eligibility_results and not scheme_summaries and not retrieved_docs:
@@ -264,10 +300,17 @@ class GeminiService:
                         f"  पात्रता: {s['eligibility_summary_hi']}\n"
                         f"  आधिकारिक लिंक: {s['official_url']}"
                     )
-            lines.append(
-                "\n\n*AI स्थिति: निश्चित नियम इंजन + सत्यापित ज्ञान आधार सक्रिय (`GEMINI_API_KEY` सेट नहीं है, इसलिए Gemini LLM उपलब्ध नहीं है)। "
-                "अंतिम पुष्टि आधिकारिक सरकारी पोर्टल से ही करें।*"
-            )
+            if gemini_configured:
+                err_hint = f" ({gemini_error})" if gemini_error else ""
+                lines.append(
+                    f"\n\n*AI स्थिति: `GEMINI_API_KEY` कॉन्फ़िगर है, लेकिन Gemini API कॉल विफल रही{err_hint}; "
+                    "इसलिए निश्चित नियम इंजन + सत्यापित ज्ञान आधार सक्रिय है। अंतिम पुष्टि आधिकारिक सरकारी पोर्टल से ही करें।*"
+                )
+            else:
+                lines.append(
+                    "\n\n*AI स्थिति: निश्चित नियम इंजन + सत्यापित ज्ञान आधार सक्रिय (`GEMINI_API_KEY` सेट नहीं है, इसलिए Gemini LLM उपलब्ध नहीं है)। "
+                    "अंतिम पुष्टि आधिकारिक सरकारी पोर्टल से ही करें।*"
+                )
         else:
             lines.append(get_chat_preamble(language))
             for sec in [*sector_order, *[k for k in grouped if k not in sector_order]]:
@@ -323,8 +366,15 @@ class GeminiService:
                         f"\n• Source: **{meta.get('document_name', 'Official Document')}** ({meta.get('source_url', '')})\n"
                         f"  {doc.get('text', '')[:320]}..."
                     )
-            lines.append(
-                "\n\n*AI Availability: Deterministic Rule Engine + Verified Knowledge Base active (`GEMINI_API_KEY` is not configured; Gemini LLM reasoning is unavailable). "
-                "Always confirm final eligibility on the official government portal.*"
-            )
+            if gemini_configured:
+                err_hint = f" ({gemini_error})" if gemini_error else ""
+                lines.append(
+                    f"\n\n*AI Availability: `GEMINI_API_KEY` is configured, but Gemini API call failed{err_hint}; "
+                    "Deterministic Rule Engine + Verified Knowledge Base fallback is active. Always confirm final eligibility on the official government portal.*"
+                )
+            else:
+                lines.append(
+                    "\n\n*AI Availability: Deterministic Rule Engine + Verified Knowledge Base active (`GEMINI_API_KEY` is not configured; Gemini LLM reasoning is unavailable). "
+                    "Always confirm final eligibility on the official government portal.*"
+                )
         return "\n".join(lines)

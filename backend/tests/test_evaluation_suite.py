@@ -234,3 +234,53 @@ def test_rahul_profile_fixes_aif_ddugky_pmkisan_pmayg_and_evidence(client):
     opp_ids = {o["scheme_id"] for o in skill_data.get("other_opportunities", [])}
     assert "DDU_GKY" in opp_ids
     assert "DDU_GKY" not in {c["id"] for c in skill_data["scheme_cards"]}
+
+
+def test_hyphenated_age_pmkusum_rules_deduped_evidence_and_gemini_fallback_error(client):
+    """Verify hyphenated age ('28-year-old'), PM-KUSUM gating, deduped PM-JAY evidence, and honest Gemini error messaging."""
+    resp = client.post(
+        "/api/chat",
+        json={
+            "message": (
+                "I am a 28-year-old farmer in rural Madhya Pradesh with annual income ₹1.5 lakh and 2 acres of land. "
+                "Which agricultural and health schemes apply?"
+            )
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    elig_by_id = {r["scheme_id"]: r for r in data["eligibility_results"]}
+
+    # 1. Age 28 extracted cleanly from '28-year-old' -> KCC and AIF must NOT ask for 'Provide age'
+    import re
+    for sid in ("KCC_AGRICULTURE", "AGRI_INFRA_FUND"):
+        if sid in elig_by_id:
+            missing_joined = " | ".join(elig_by_id[sid]["missing_information"]).lower()
+            assert "provide age" not in missing_joined
+            assert not re.search(r"\bage\b", missing_joined)
+            passed_joined = " | ".join(elig_by_id[sid]["conditions_passed"]).lower()
+            assert "18" in passed_joined and "year" in passed_joined
+
+    # 2. PM-KUSUM must NOT be marked ELIGIBLE purely from farmer + land
+    if "PM_KUSUM" in elig_by_id:
+        assert elig_by_id["PM_KUSUM"]["status"] == "POTENTIALLY_ELIGIBLE"
+        assert elig_by_id["PM_KUSUM"]["missing_count"] >= 2
+
+    # 3. No scheme card or eligibility result should have duplicate quoted_passage in condition_evidence
+    for card in data["scheme_cards"]:
+        quotes = [ce["quoted_passage"].strip() for ce in card.get("condition_evidence", [])]
+        assert len(quotes) == len(set(quotes)), f"Duplicate evidence on {card['id']}: {quotes}"
+
+    # 4. When gemini_configured=True fails at runtime, fallback reply must NOT say 'GEMINI_API_KEY is not configured'
+    from app.services.gemini_service import GeminiService
+
+    fallback = GeminiService._build_deterministic_fallback_reply(
+        language="en",
+        eligibility_results=data["eligibility_results"],
+        scheme_summaries=[],
+        retrieved_docs=[],
+        gemini_configured=True,
+        gemini_error="429 ResourceExhausted",
+    )
+    assert "is not configured" not in fallback
+    assert "Gemini API call failed (429 ResourceExhausted)" in fallback

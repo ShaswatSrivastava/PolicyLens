@@ -182,9 +182,9 @@ class PolicyLensWorkflow:
             if rupee_match:
                 extracted["annual_income"] = float(rupee_match.group(1).replace(",", ""))
 
-        # Age extraction (handles "age: 28", "age 28", "28 years old")
+        # Age extraction (handles "age: 28", "age 28", "28 years old", "28-year-old", "28 yrs")
         age_match = re.search(
-            r"(?:age(?:\s+is)?|aged|umar|उम्र)\s*[:=]?\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:years old|yrs|saal|वर्ष)",
+            r"(?:age(?:\s+is)?|aged|umar|उम्र)\s*[:=]?\s*(\d{1,2})\b|\b(\d{1,2})[\s-]*(?:years?[\s-]*old|yrs?[\s-]*old|yrs|years?|saal|sal|वर्ष|साल)\b",
             q,
         )
         if age_match:
@@ -666,6 +666,38 @@ class PolicyLensWorkflow:
                     }
                 )
 
+        # 4. PM-KUSUM component & State Implementing Agency questions
+        if "PM_KUSUM" in matched_ids and "PM_KUSUM" in missing_map and profile.get("land_ownership") is not False:
+            if profile.get("pmkusum_component_interest") is None:
+                questions.append(
+                    {
+                        "id": "pmkusum_component",
+                        "scheme_id": "PM_KUSUM",
+                        "field": "pmkusum_component_interest",
+                        "question": "For PM-KUSUM: Which solar agriculture component are you looking for?",
+                        "question_hi": "PM-KUSUM के लिए: आप किस सोलर कृषि घटक के लिए आवेदन करना चाहते हैं?",
+                        "options": [
+                            {"label": "Standalone Solar Pump (Component B)", "label_hi": "स्टैंडअलोन सोलर पंप (घटक B)", "value": "component_b_standalone_pump"},
+                            {"label": "Solarize Existing Grid Pump (Component C)", "label_hi": "मौजूदा ग्रिड पंप सौरीकरण (घटक C)", "value": "component_c_grid_pump_solarization"},
+                            {"label": "Barren-Land Solar Plant (Component A)", "label_hi": "बंजर भूमि सोलर प्लांट (घटक A)", "value": "component_a_solar_plant"},
+                        ],
+                    }
+                )
+            if profile.get("has_irrigation_or_pump_need") is None:
+                questions.append(
+                    {
+                        "id": "pmkusum_pump_need",
+                        "scheme_id": "PM_KUSUM",
+                        "field": "has_irrigation_or_pump_need",
+                        "question": "Do you have an active agricultural irrigation pump requirement on your farm?",
+                        "question_hi": "क्या आपके खेत में सिंचाई हेतु कृषि पंप लगाने या सौरीकरण की आवश्यकता है?",
+                        "options": [
+                            {"label": "Yes", "label_hi": "हाँ", "value": True},
+                            {"label": "No", "label_hi": "नहीं", "value": False},
+                        ],
+                    }
+                )
+
         return {"followup_questions": questions[:10]}
 
     def live_gov_fallback(self, state: AgentState) -> Dict[str, Any]:
@@ -757,8 +789,12 @@ class PolicyLensWorkflow:
         }
 
     @staticmethod
-    def _extract_quoted_passage(chunk_text: str, condition_text: str) -> str:
-        """Extract the best matching eligibility/exclusion line from chunk_text without application steps."""
+    def _extract_quoted_passage(
+        chunk_text: str,
+        condition_text: str,
+        exclude_passages: Optional[set] = None,
+    ) -> str:
+        """Extract the best matching distinct eligibility/exclusion line from chunk_text without application steps."""
         lines = [ln.strip() for ln in chunk_text.splitlines() if ln.strip()]
         filtered_lines: List[str] = []
         skip_mode = False
@@ -774,18 +810,21 @@ class PolicyLensWorkflow:
                 filtered_lines.append(ln)
 
         cond_tokens = {w for w in re.findall(r"[a-zA-Z0-9]{3,}", condition_text.lower())}
-        best_line = ""
-        best_score = -1
+        excluded = exclude_passages or set()
+        candidates: List[tuple] = []
         for ln in filtered_lines:
             ln_low = ln.lower()
             if ln_low.startswith(("scheme id:", "scheme name", "official portal", "verification source", "last verified")):
                 continue
+            if ln[:240] in excluded:
+                continue
             score = sum(1 for tok in cond_tokens if tok in ln_low)
-            if score > best_score:
-                best_score = score
-                best_line = ln
-        if best_line:
-            return best_line[:240]
+            candidates.append((score, ln[:240]))
+        if candidates:
+            candidates.sort(key=lambda item: -item[0])
+            return candidates[0][1]
+        if exclude_passages is not None:
+            return ""
         return " | ".join(filtered_lines[:2])[:240] if filtered_lines else chunk_text[:200]
 
     def retrieve_official_evidence(self, state: AgentState) -> Dict[str, Any]:
@@ -847,14 +886,19 @@ class PolicyLensWorkflow:
             if scheme_chunks:
                 combined_text = "\n".join(c.get("text") or "" for c in scheme_chunks)
                 top_meta = scheme_chunks[0].get("metadata") or {}
+                used_passages: set = set()
                 for cond_desc in conditions_all[:6]:
+                    passage = self._extract_quoted_passage(combined_text, cond_desc, exclude_passages=used_passages)
+                    if not passage:
+                        continue
+                    used_passages.add(passage)
                     cond_evidence.append(
                         {
                             "condition": cond_desc,
                             "document_name": top_meta.get("document_name", f"{r['scheme_name']} Official Reference"),
                             "page_number": int(top_meta.get("page_number", 1) or 1),
                             "source_url": top_meta.get("source_url") or r.get("official_url", ""),
-                            "quoted_passage": self._extract_quoted_passage(combined_text, cond_desc),
+                            "quoted_passage": passage,
                         }
                     )
             r["condition_evidence"] = cond_evidence

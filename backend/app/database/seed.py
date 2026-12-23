@@ -848,7 +848,7 @@ def seed_database(db: Session) -> None:
                         condition_note=condition_note,
                     )
                 )
-        elif existing.id in ("PM_KISAN", "PM_JAY", "PMAY_GRAMIN", "AGRI_INFRA_FUND", "DDU_GKY") and existing.eligibility_rule:
+        elif existing.id in ("PM_KISAN", "PM_JAY", "PMAY_GRAMIN", "AGRI_INFRA_FUND", "DDU_GKY", "PM_KUSUM") and existing.eligibility_rule:
             existing.eligibility_rule.rule_definition = item["rule_definition"]
             existing.eligibility_rule.rule_source = item["rule_source"]
             existing.eligibility_rule.verification_status = item["verification_status"]

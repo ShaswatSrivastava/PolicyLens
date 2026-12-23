@@ -61,6 +61,7 @@ export function AssistantPage() {
   const [savingUrl, setSavingUrl] = useState<string | null>(null);
   const [savedSchemes, setSavedSchemes] = useState<Record<string, string>>({});
   const [geminiAvailable, setGeminiAvailable] = useState<boolean | null>(null);
+  const [lastAiMode, setLastAiMode] = useState<string | null>(null);
   const [followupDraft, setFollowupDraft] = useState<Record<string, unknown>>({});
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -110,6 +111,7 @@ export function AssistantPage() {
   const startNewChat = () => {
     setConversationId(null);
     setMessages([]);
+    setLastAiMode(null);
   };
 
   const sendMessage = async (
@@ -158,6 +160,7 @@ export function AssistantPage() {
           ...(profileOverride ? { profile_override: profileOverride } : {}),
         });
         setConversationId(fallback.conversation_id);
+        setLastAiMode(fallback.ai_mode);
         if (typeof fallback.gemini_configured === "boolean") {
           setGeminiAvailable(fallback.gemini_configured);
         }
@@ -205,6 +208,7 @@ export function AssistantPage() {
             } else if (parsed.type === "done") {
               const payload: ChatResponse = parsed.payload;
               setConversationId(payload.conversation_id);
+              setLastAiMode(payload.ai_mode);
               if (typeof payload.gemini_configured === "boolean") {
                 setGeminiAvailable(payload.gemini_configured);
               }
@@ -333,11 +337,21 @@ export function AssistantPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={geminiAvailable ? "emerald" : "amber"}>
-                {geminiAvailable
-                  ? t("Gemini AI Active", "Gemini AI सक्रिय")
-                  : t("Deterministic Engine (Gemini Key Not Set)", "निश्चित नियम इंजन (Gemini अनुपलब्ध)")}
-              </Badge>
+              {(() => {
+                const fallbackHappened =
+                  lastAiMode !== null && lastAiMode !== "gemini_rag";
+                const isLiveGemini =
+                  Boolean(geminiAvailable) && !fallbackHappened;
+                return (
+                  <Badge variant={isLiveGemini ? "emerald" : "amber"}>
+                    {isLiveGemini
+                      ? t("Gemini AI Active", "Gemini AI सक्रिय")
+                      : geminiAvailable && fallbackHappened
+                      ? t("Gemini Configured (Fallback Active)", "Gemini कॉन्फ़िगर (फ़ॉलबैक सक्रिय)")
+                      : t("Deterministic Engine (Gemini Key Not Set)", "निश्चित नियम इंजन (Gemini अनुपलब्ध)")}
+                  </Badge>
+                );
+              })()}
               <Badge variant="blue">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {t("Grounded Sources", "सत्यापित स्रोत")}
@@ -426,14 +440,20 @@ export function AssistantPage() {
                                 <div className="font-semibold text-[#1E242B]">
                                   {t("Eligibility Evidence:", "पात्रता प्रमाण:")}
                                 </div>
-                                {card.condition_evidence.slice(0, 2).map((ce, idx) => (
-                                  <div key={`${card.id}-ce-${idx}`} className="line-clamp-2">
-                                    <span className="font-medium text-[#1E242B]">
-                                      {ce.document_name} (p.{ce.page_number ?? 1}):
-                                    </span>{" "}
-                                    "{ce.quoted_passage}"
-                                  </div>
-                                ))}
+                                {Array.from(
+                                  new Map(
+                                    card.condition_evidence.map((ce) => [ce.quoted_passage.trim(), ce])
+                                  ).values()
+                                )
+                                  .slice(0, 2)
+                                  .map((ce, idx) => (
+                                    <div key={`${card.id}-ce-${idx}`} className="line-clamp-2">
+                                      <span className="font-medium text-[#1E242B]">
+                                        {ce.document_name} (p.{ce.page_number ?? 1}):
+                                      </span>{" "}
+                                      "{ce.quoted_passage}"
+                                    </div>
+                                  ))}
                               </div>
                             ) : (
                               card.evidence &&
